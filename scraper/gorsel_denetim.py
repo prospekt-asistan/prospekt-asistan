@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """
-TİTCK 60 Pilot Dosya Görsel Denetim Paneli v2.9
-- İlaç adlarındaki [:32] karakter kesmesi kaldırıldı (NİMBEX vb. tam isimle görünür).
-- Bölüm 6 (Sağlık Personeli) görselleri hasta sisteminden tamamen çıkarıldı.
-- Sanohaler (Sayfa geçişli 4. adım ve Türkçe 'İ' harfi), Androvium (%2 ve %5 3'lü şema + Yaş/Doz tablosu)
-  ve CLINIMIX-2 (1. Sayfa Etkin Madde Tablosu) doğrudan denetlenir.
+TİTCK 60 Pilot Dosya Görsel Denetim Paneli v3.3
+- CLINIMIX-2 gibi 1. sayfada tablo halinde Etkin veya Yardımcı Maddesi olan ilaçları gerçek HTML tablosu olarak gösterir.
+- Görsel talimatları (instruction_text) cümle/madde bazında alt alta (pre-line) gösterilir.
 """
 
 from __future__ import annotations
@@ -22,6 +20,17 @@ KT_DIR = ROOT.parent / "data" / "kt"
 PARSED_DIR = ROOT.parent / "data" / "pilot_parsed_60"
 AUDIT_DIR = PARSED_DIR / "visual_audit"
 IMG_OUT_DIR = AUDIT_DIR / "cropped_figures"
+
+
+def render_meta_table(tbl_dict: dict | None, title_str: str) -> str:
+    if not tbl_dict:
+        return ""
+    h = f"<div style='margin-top:10px;'><b>{html.escape(title_str)}:</b><table>"
+    if tbl_dict.get("headers"):
+        h += "<tr>" + "".join(f"<th>{html.escape(str(c))}</th>" for c in tbl_dict["headers"]) + "</tr>"
+    for r in tbl_dict.get("rows", []):
+        h += "<tr>" + "".join(f"<td>{html.escape(str(c))}</td>" for c in r) + "</tr>"
+    return h + "</table></div>"
 
 
 def main():
@@ -83,7 +92,7 @@ def main():
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
-<title>ProspektAsistan - Görsel Denetim Paneli v2.9</title>
+<title>ProspektAsistan - Görsel Denetim Paneli v3.3</title>
 <style>
   body {{ font-family: 'Segoe UI', system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 24px; line-height: 1.5; }}
   h1, h2, h3 {{ color: #f8fafc; margin-top: 0; }}
@@ -101,7 +110,7 @@ def main():
   .fig-card {{ background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; }}
   .fig-img-wrap {{ background: #ffffff; border-radius: 6px; padding: 10px; text-align: center; margin-bottom: 10px; min-height: 150px; display: flex; align-items: center; justify-content: center; }}
   .fig-img-wrap img {{ max-width: 100%; max-height: 210px; object-fit: contain; }}
-  .instr-box {{ background: #1e293b; border-left: 3px solid #38bdf8; padding: 8px 10px; font-size: 12px; color: #e2e8f0; border-radius: 4px; margin-top: 8px; }}
+  .instr-box {{ background: #1e293b; border-left: 3px solid #38bdf8; padding: 10px 12px; font-size: 12.5px; color: #e2e8f0; border-radius: 4px; margin-top: 8px; white-space: pre-line; line-height: 1.55; }}
   .chunk-card {{ background: #0f172a; border-left: 4px solid #38bdf8; border-radius: 8px; padding: 16px; margin-bottom: 16px; }}
   pre {{ background: #020617; padding: 14px; border-radius: 8px; overflow-x: auto; font-size: 13px; color: #cbd5e1; white-space: pre-wrap; margin: 8px 0; }}
   table {{ width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }}
@@ -111,7 +120,7 @@ def main():
 </head>
 <body>
 <div class="container">
-  <h1>🔬 ProspektAsistan — Görsel Denetim Paneli v2.9 (Sadece Hasta Bölümleri 1..5 & Tam Blok Eşleşme)</h1>
+  <h1>🔬 ProspektAsistan — Görsel Denetim Paneli v3.3</h1>
   <div class="stats-grid">
     <div class="stat-card">
       <div class="stat-val" style="color:#4ade80;">{len(docs) - len(non_golden)} / {len(docs)}</div>
@@ -119,11 +128,11 @@ def main():
     </div>
     <div class="stat-card">
       <div class="stat-val">{len(unique_figures)}</div>
-      <div class="stat-label">Hasta Kullanım Şeması (Bölüm 6 Kesildi!)</div>
+      <div class="stat-label">Hasta Kullanım Şeması (Bölüm 6 Hariç)</div>
     </div>
     <div class="stat-card">
       <div class="stat-val" style="color:#a78bfa;">{total_real_tables}</div>
-      <div class="stat-label">Doğrulanmış Gerçek Veri Tablosu</div>
+      <div class="stat-label">Doğrulanmış Gövde Veri Tablosu</div>
     </div>
     <div class="stat-card">
       <div class="stat-val" style="color:#38bdf8;">{sum(1 for d in docs if d['has_health_staff_section'])}</div>
@@ -132,7 +141,7 @@ def main():
   </div>
 
   <div class="section-box">
-    <h2>🖼️ 1. Hastaya Gösterilecek Kullanım Şemaları ve Tam Adım Açıklamaları ({len(cropped_records)} Adet)</h2>
+    <h2>🖼️ 1. Hastaya Gösterilecek Kullanım Şemaları ve Satır Satır Talimatları ({len(cropped_records)} Adet)</h2>
     <div class="fig-grid">
 """]
 
@@ -153,9 +162,7 @@ def main():
             {f'<span class="badge badge-purple">{p_cnt} Yan Yana Görsel Birleştirildi</span>' if p_cnt > 1 else ''}
           </div>
         </div>
-        <div class="instr-box">
-          <b>Eşleşen Tam Talimat Bloğu:</b><br>{html.escape(instr)}
-        </div>
+        <div class="instr-box"><b>Eşleşen Tam Talimat Bloğu:</b>\n{html.escape(instr)}</div>
       </div>
         """)
 
@@ -164,16 +171,23 @@ def main():
   </div>
 
   <div class="section-box">
-    <h2>📦 2. CLINIMIX-2 (Etkin Madde Tablosu), ANDROVİUM (Yaş/Doz Tablosu) ve SANOHALER Kontrolleri</h2>
+    <h2>📦 2. CLINIMIX-2, ANDROVİUM, SANOHALER ve NİMBEX Kontrolleri</h2>
     """)
 
     for d in docs:
         if any(k in d["primary_drug_name"].upper() for k in ("CLINIMIX", "ANDROV", "SANOHALER", "NIMBEX")):
+            act_tbl = d.get("active_substance_table")
+            exc_tbl = d.get("excipients_table")
+
             html_parts.append(f"""
-            <div style="background:#020617; padding:12px; border-radius:8px; margin-bottom:12px; border:1px solid #334155;">
+            <div style="background:#020617; padding:14px; border-radius:8px; margin-bottom:12px; border:1px solid #334155;">
               <b>İlaç:</b> {html.escape(d['primary_drug_name'])} |
-              <b>Etkin Madde:</b> {html.escape(d['active_substance'])} |
-              <b>Sağlık Personeli Eki Kesildi mi?:</b> {d['has_health_staff_section']}
+              <b>Uygulama Yolu:</b> {html.escape(d.get('administration_route') or 'Belirtilmemiş')} |
+              <b>Sağlık Personeli Eki Kesildi mi?:</b> {d['has_health_staff_section']}<br>
+              <b>Etkin Madde:</b> {html.escape(d['active_substance']) if not act_tbl else '(Aşağıdaki Tabloda Gösterilmiştir)'}<br>
+              <b>Yardımcı Maddeler:</b> {html.escape(d.get('excipients') or 'Belirtilmemiş') if not exc_tbl else '(Aşağıdaki Tabloda Gösterilmiştir)'}
+              {render_meta_table(act_tbl, "Etkin Madde Tablosu (1. Sayfa)")}
+              {render_meta_table(exc_tbl, "Yardımcı Maddeler Tablosu (1. Sayfa)")}
             </div>
             """)
             for c in d["chunks"]:
@@ -200,9 +214,9 @@ def main():
     report_path.write_text("\n".join(html_parts), encoding="utf-8")
 
     print("=" * 75)
-    print(f"🎨 GÖRSEL DENETİM PANELİ v2.9 OLUŞTURULDU!")
+    print(f"🎨 GÖRSEL DENETİM PANELİ v3.3 OLUŞTURULDU!")
     print(f"   Hasta Kullanım Şeması Sayısı   : {len(unique_figures)}")
-    print(f"   Gerçek Veri Tablosu Sayısı     : {total_real_tables}")
+    print(f"   Gövde Veri Tablosu Sayısı      : {total_real_tables}")
     print("=" * 75)
     webbrowser.open(report_path.resolve().as_uri())
 

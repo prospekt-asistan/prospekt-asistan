@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-TİTCK KT Pilot Parser & Chunker v2.9 (Hybrid Dictionary + Levenshtein + Strict Schema Gatekeeper)
-Yenilikler:
-1. Bölüm 6 (Sağlık Personeli) ve Makas Sembolü (✂---) Kesimi: Hastaya yönelik olmayan Bölüm 6 metinleri,
-   tabloları ve görselleri (CLINIMIX-2, NİMBEX vb.) hasta RAG sistemine kesinlikle dahil edilmez.
-2. 1. Sayfa Etkin Madde Tablosu (CLINIMIX-2) ve Çok Satırlı Etkin Madde (NİMBEX) Yakalayıcı.
-3. CP1252 Türkçe Font Kodlama Onarıcısı ('3. Đçine çekilmesi (Đnhale edilmesi)' -> 'İçine çekilmesi').
-4. Sabit '3 satır' yerine Tam Adım/Talimat Bloğu Eşleştirici (Sayfa geçişli görseller dahil).
-5. Kanonik TİTCK Başlık/Alt Başlık Sözlüğü + Levenshtein Mesafesi + Katı İnsan Müdahalesi Bayrağı.
+TİTCK KT Pilot Parser & Chunker v3.3
+Tüm Güncellemeler:
+1. Tokenizer bağımlılığı olmadan hızlı Türkçe tıbbi alt-kelime sayacı (turkish_medical_subword_estimator).
+2. 35 karakter ilaç adı soyutlama sınırı + satırın ilaç adıyla başlama zorunluluğu (False Positive = 0).
+3. CLINIMIX-2 gibi satır arası yatay çizgisi olmayan 1. Sayfa Etkin/Yardımcı Madde tablolarını
+   doğrudan X/Y koordinatlarından inşa eden 'build_table_from_zone_lines' motoru.
+4. MANDATORY_MAIN_SECTIONS (L1) ve SUBHEADING_CATALOG (L2/L3) ayrımı.
+5. Bölüm 6 (Sağlık Personeli) izolasyonu, sahte görsel/tablo maskeleme ve tam blok görsel talimatları.
 """
 
 from __future__ import annotations
@@ -31,21 +31,50 @@ PROFIL_FILE = ROOT / "kt_profil_raporu.jsonl"
 KT_DIR = ROOT.parent / "data" / "kt"
 OUT_DIR = ROOT.parent / "data" / "pilot_parsed_60"
 
-TOKENIZER_MODEL_NAME = "BAAI/bge-m3"
+# ============================================================================
+# KULLANICI KARAR PARAMETRELERİ (KARAR VE EŞİK DEĞERLERİ)
+# ============================================================================
+# Embedding Benchmark aşamasına kadar harici model indirmeden hızlı alt-kelime sayacını kullanır
+SELECTED_EMBEDDING_MODEL: Optional[str] = None
 
-# CP1252 / Legacy PDF Font Kodlama Haritası ('Đnhale' -> 'İnhale')
+# Başlık ve Alt Başlık Levenshtein Benzerlik Eşikleri
+MAIN_HEADING_LEVENSHTEIN_THRESHOLD: float = 0.83
+SUBHEADING_LEVENSHTEIN_THRESHOLD: float = 0.85
+MAX_DRUG_PREFIX_CHARS: int = 35
+
+# Bölümlere Göre (Hedef Paketleme Tokenı, Alt Başlığı Bölmemek İçin Esnek Tavan)
+SECTION_TOKEN_BUDGETS: Dict[int, Tuple[int, int]] = {
+    1: (320, 430),
+    2: (360, 450),
+    3: (360, 450),
+    4: (340, 430),
+    5: (300, 420),
+}
+
+# 1. Eski PDF Türkçe Harf Kodlama Haritası (CP1252 / MacTurkish / Ligatür)
 LEGACY_TR_FONT_MAP = str.maketrans({
     "Đ": "İ",
     "đ": "i",
+    "Ý": "İ",
+    "ý": "ı",
     "Þ": "Ş",
     "þ": "ş",
     "Ð": "Ğ",
     "ð": "ğ",
+    "ﬁ": "fi",
+    "ﬂ": "fl",
+})
+
+# 2. Eski Microsoft Word Symbol/Wingdings Madde İşareti (Bullet) Haritası
+LEGACY_BULLET_MAP = str.maketrans({
+    "\uf0b7": "•",
+    "\uf0a7": "•",
+    "\uf0d8": "•",
 })
 
 
 def fix_legacy_encoding(text: str) -> str:
-    return text.translate(LEGACY_TR_FONT_MAP)
+    return text.translate(LEGACY_TR_FONT_MAP).translate(LEGACY_BULLET_MAP)
 
 
 def normalize(text: str) -> str:
@@ -61,35 +90,39 @@ def compile_tr(pattern_tr: str) -> re.Pattern:
     return re.compile(pattern_tr.translate(tr_map), re.IGNORECASE)
 
 
-# Hasta Prospektüsü Kanonik Ana Bölümleri (Bölüm 6 hasta sisteminden tamamen izole edildi)
-CANONICAL_TITLES = {
-    1: "Nedir ve ne için kullanılır?",
-    2: "Kullanmadan önce dikkat edilmesi gerekenler",
-    3: "Nasıl kullanılır?",
-    4: "Olası yan etkiler nelerdir?",
-    5: "Saklanması",
-}
-
-SECTION_TOKEN_BUDGETS: Dict[int, Tuple[int, int]] = {
-    1: (320, 430),
-    2: (360, 450),
-    3: (360, 450),
-    4: (340, 430),
-    5: (300, 420),
+# ============================================================================
+# 1. ZORUNLU ANA BÖLÜM ŞEMASI (Tüm KT'lerde sabit L1 omurgası)
+# ============================================================================
+MANDATORY_MAIN_SECTIONS = {
+    1: {
+        "canonical": "Nedir ve ne için kullanılır?",
+        "template": "nedir ve ne icin kullanilir",
+    },
+    2: {
+        "canonical": "Kullanmadan önce dikkat edilmesi gerekenler",
+        "template": "kullanmadan once dikkat edilmesi gerekenler",
+    },
+    3: {
+        "canonical": "Nasıl kullanılır?",
+        "template": "nasil kullanilir",
+    },
+    4: {
+        "canonical": "Olası yan etkiler nelerdir?",
+        "template": "olasi yan etkiler nelerdir",
+    },
+    5: {
+        "canonical": "Saklanması",
+        "template": "saklanmasi",
+    },
 }
 
 # ============================================================================
-# HİBRİT BAŞLIK & ALT BAŞLIK SÖZLÜĞÜ (Levenshtein + Şablon Eşleştirme İçin)
+# 2. ESNEK ALT BAŞLIK KATALOĞU (L2/L3 Başlıklar)
 # ============================================================================
-MAIN_SECTION_TEMPLATES = {
-    1: "nedir ve ne icin kullanilir",
-    2: "kullanmadan once dikkat edilmesi gerekenler",
-    3: "nasil kullanilir",
-    4: "olasi yan etkiler nelerdir",
-    5: "saklanmasi",
-}
-
-CANONICAL_SUBHEADING_TEMPLATES = [
+SUBHEADING_CATALOG = [
+    # Bölüm 1 & 2
+    "asagidaki durumlarda kullanilur",
+    "asagidaki durumlarda kullanilir",
     "asagidaki durumlarda kullanmayiniz",
     "asagidaki durumlarda dikkatli kullaniniz",
     "yiyecek ve icecek ile kullanilmasi",
@@ -100,6 +133,8 @@ CANONICAL_SUBHEADING_TEMPLATES = [
     "iceriginde bulunan bazi yardimci maddeler hakkinda onemli bilgiler",
     "diger ilaclar ile birlikte kullanimi",
     "diger ilaclarla birlikte kullanimi",
+    # Bölüm 3
+    "kullanma talimatlari",
     "uygun kullanim ve doz uygulama sikligi icin talimatlar",
     "uygulama yolu ve metodu",
     "degisik yas gruplari",
@@ -115,6 +150,8 @@ CANONICAL_SUBHEADING_TEMPLATES = [
     "kullanmayi unutursaniz",
     "tedavi sonlandirildiginda olusabilecek etkiler",
     "tedavi sonlandirildigindaki olusabilecek etkiler",
+    "unutmayiniz",
+    # Bölüm 4
     "cok yaygin",
     "yaygin",
     "yaygin olmayan",
@@ -129,13 +166,12 @@ CANONICAL_SUBHEADING_TEMPLATES = [
     "cok seyrek gorulen yan etkiler",
 ]
 
-# Makas çizgisi (✂---) veya Sağlık Personeli bölümü başlangıcı (Hasta prospektüsü kesim noktası)
-RE_HEALTH_STAFF_CUTOFF = compile_tr(
-    r"^(?:aşağıdaki\s+bilgiler|bu\s+bölümdeki\s+bilgiler|bilgiler).{0,120}?(?:sağlık\s+personeli|doktorlar|hekimler).{0,80}?içindir"
-)
-RE_SCISSORS_LINE = re.compile(r"[\u2700-\u2704✂]+|[-\s]{12,}")
+CANONICAL_TITLES = {k: v["canonical"] for k, v in MANDATORY_MAIN_SECTIONS.items()}
 
-# Yedek Regex (Ağır OCR bozulmaları için Levenshtein ile birlikte hibrit çalışır)
+RE_HEALTH_STAFF_CUTOFF = compile_tr(
+    r"^(?:aşağıdaki\s+bilgiler|bu\s+bölümdeki\s+bilgiler).{0,90}?(?:uygulayacak\s+sağlık\s+personeli|sağlık\s+personeli|doktorlar|hekimler)(?:\s+içindir)?"
+)
+
 SECTION_REGEXES = {
     1: compile_tr(
         r"^(?:[1-6Ilit]\s*[.,)\-]?\s*)?.{0,55}?nedir\s+(?:ve|vc|ye)\s+ne\s+i[cçg]in\s+kullan[i1ltruüdh]{2,8}[\s:?]*$"
@@ -155,7 +191,7 @@ SECTION_REGEXES = {
 }
 
 RE_NUMBERED_STEP_SUBHEADING = re.compile(
-    r"^[1-9]\s*[.)]\s*[A-ZÇĞİÖŞÜ][a-zA-ZçğıöşüÇĞİÖŞÜ\s()'’-]{3,70}$"
+    r"^[1-9]\s*[.)]\s*[A-ZÇĞİÖŞÜ][a-zA-ZçğıöşüÇĞİÖŞÜ\s()'’-]{3,45}$"
 )
 
 RE_PAGE_NUM = re.compile(r"^\s*(?:sayfa\s*)?(\d{1,4})(?:\s*/\s*(\d{1,4}))?\s*$")
@@ -190,17 +226,16 @@ RE_DIRTY_OCR_SIGNAL = re.compile(
 
 
 class TokenCounter:
-    def __init__(self, model_name: str = TOKENIZER_MODEL_NAME):
+    def __init__(self, model_name: Optional[str] = SELECTED_EMBEDDING_MODEL):
         self.tokenizer = None
-        self.mode = "calibrated_xlm_roberta_subword"
-        for candidate in (model_name, "intfloat/multilingual-e5-base", "xlm-roberta-base"):
+        self.mode = "turkish_medical_subword_estimator"
+        if model_name:
             try:
                 from transformers import AutoTokenizer
-                self.tokenizer = AutoTokenizer.from_pretrained(candidate, local_files_only=True)
-                self.mode = f"hf:{candidate}"
-                break
+                self.tokenizer = AutoTokenizer.from_pretrained(model_name, local_files_only=True)
+                self.mode = f"hf_tokenizer:{model_name}"
             except Exception:
-                continue
+                self.mode = f"estimator (model_not_cached:{model_name})"
 
     def count(self, text: str) -> int:
         if not text:
@@ -261,23 +296,25 @@ class DrugDocument:
     alternative_names: List[str]
     pdf_extracted_drug_title: Optional[str]
     active_substance: str
-    excipients: Optional[str]
-    administration_route: Optional[str]
-    marketing_authorisation_holder: Optional[str]
-    manufacturer: Optional[str]
-    portal_approval_date: Optional[str]
-    pdf_approval_date: Optional[str]
-    has_black_triangle: bool
-    has_health_staff_section: bool
-    needs_visual_ocr: bool
-    human_intervention_required: bool
-    missing_mandatory_fields: List[str]
-    extraction_quality: str
-    sections_captured: List[int]
-    pdf_filename: str
-    pdf_sha256: str
-    source_url: str
-    total_pages: int
+    active_substance_table: Optional[TableData] = None
+    excipients: Optional[str] = None
+    excipients_table: Optional[TableData] = None
+    administration_route: Optional[str] = None
+    marketing_authorisation_holder: Optional[str] = None
+    manufacturer: Optional[str] = None
+    portal_approval_date: Optional[str] = None
+    pdf_approval_date: Optional[str] = None
+    has_black_triangle: bool = False
+    has_health_staff_section: bool = False
+    needs_visual_ocr: bool = False
+    human_intervention_required: bool = False
+    missing_mandatory_fields: List[str] = field(default_factory=list)
+    extraction_quality: str = "golden"
+    sections_captured: List[int] = field(default_factory=list)
+    pdf_filename: str = ""
+    pdf_sha256: str = ""
+    source_url: str = ""
+    total_pages: int = 0
     chunks: List[SectionChunk] = field(default_factory=list)
 
 
@@ -286,36 +323,39 @@ def clean_bullet_prefix(text: str) -> str:
 
 
 def levenshtein_similarity(a: str, b: str) -> float:
-    """İki normalize metin arasındaki [0.0 - 1.0] Levenshtein dizi benzerliğini hesaplar."""
     if not a or not b:
         return 0.0
     return difflib.SequenceMatcher(None, a, b).ratio()
 
 
 def strip_drug_prefix(line_norm: str, drug_tokens: List[str]) -> str:
-    """Başlık adayının başındaki rakamı ve ilaç ismini (en fazla 50 karakter) soyutlar."""
+    """
+    Başlık adayının başındaki rakamı ve ilaç adını (en fazla 35 karakter ve ilaç adıyla
+    başlama şartıyla) soyutlar. Düz cümlelerin ortasındaki kesme işaretlerini soyutlamaz!
+    """
     s = re.sub(r"^[1-6Ilit]\s*[.,)\-]?\s*", "", line_norm).strip()
-    # İlaç adının ilk kelimesi satır başında geçiyorsa kesme işaretinden ('in, 'un, 'i) sonrasını al
-    if "'" in s or "’" in s:
+    first_word = re.split(r"[\s'’]+", s)[0] if s else ""
+    starts_with_drug = bool(drug_tokens and first_word == drug_tokens[0])
+
+    if ("'" in s or "’" in s) and starts_with_drug:
         parts = re.split(r"['’]\s*[a-z]{1,4}\s+", s, maxsplit=1)
-        if len(parts) == 2 and len(parts[0]) <= 50:
-            return parts[1].strip()
-    for dt in drug_tokens:
-        if len(dt) >= 3 and dt in s[:50]:
-            idx = s.find(dt)
-            after = s[idx + len(dt) :].strip()
-            after = re.sub(r"^['’]?\s*[a-z]{0,3}\s+", "", after).strip()
-            if len(after) >= 8:
-                s = after
-    return re.sub(r"[:?]+$", "", s).strip()
+        if len(parts) == 2 and len(parts[0]) <= MAX_DRUG_PREFIX_CHARS:
+            return re.sub(r"[:?!]+$", "", parts[1]).strip()
+
+    words = s.split()
+    cut_idx = 0
+    for idx, w in enumerate(words[:6]):
+        w_clean = re.sub(r"['’][a-z]*$", "", w)
+        if w_clean in drug_tokens or w_clean.isdigit() or w_clean in ("mg", "ml", "g", "l", "mcg"):
+            cut_idx = idx + 1
+        else:
+            break
+    if cut_idx > 0 and cut_idx < len(words):
+        s = " ".join(words[cut_idx:])
+    return re.sub(r"[:?!]+$", "", s).strip()
 
 
 def match_main_section_hybrid(line_norm: str, is_bold: bool, drug_tokens: List[str]) -> Optional[int]:
-    """
-    Hibrit Ana Başlık Sınıflandırıcı:
-    1. Geometrik Kalkan (False Positive = 0): Çok uzunsa (>160 kar.) veya '(bakınız...)' referansıysa reddet.
-    2. Kanonik Sözlük + Levenshtein Benzerliği (>= 0.82) VEYA Regex doğrulaması.
-    """
     if len(line_norm) > 160 or len(line_norm) < 8:
         return None
     if "bakiniz" in line_norm or line_norm.startswith("("):
@@ -323,67 +363,55 @@ def match_main_section_hybrid(line_norm: str, is_bold: bool, drug_tokens: List[s
 
     has_num_prefix = bool(re.match(r"^[1-6Ilit]\s*[.,)\-]?", line_norm))
 
-    # 1. Regex kontrolü
     for sec_id, pattern in SECTION_REGEXES.items():
         if pattern.search(line_norm):
             if has_num_prefix or is_bold or len(line_norm) < 95:
                 return sec_id
 
-    # 2. İlaç adını soyutlayıp Kanonik Sözlük ile Levenshtein mesafesi kontrolü
     if has_num_prefix or is_bold:
         stripped = strip_drug_prefix(line_norm, drug_tokens)
-        for sec_id, template in MAIN_SECTION_TEMPLATES.items():
+        for sec_id, sec_meta in MANDATORY_MAIN_SECTIONS.items():
+            template = sec_meta["template"]
             sim = levenshtein_similarity(stripped, template)
-            # Son kısmın (suffix) şablonla eşleşmesi (ilaç adı kesme işareti olmadan yazıldıysa: 'ANDROVİUM nasıl kullanılır')
-            if sim >= 0.83 or (len(stripped) <= 75 and stripped.endswith(template)):
+            if sim >= MAIN_HEADING_LEVENSHTEIN_THRESHOLD or (len(stripped) <= 75 and stripped.endswith(template)):
                 return sec_id
             if len(stripped) > len(template) and len(stripped) <= 80:
                 tail = stripped[-len(template) - 3 :]
-                if levenshtein_similarity(tail, template) >= 0.84:
+                if levenshtein_similarity(tail, template) >= MAIN_HEADING_LEVENSHTEIN_THRESHOLD:
                     return sec_id
 
     return None
 
 
 def is_subheading_hybrid(line: dict, drug_tokens: List[str]) -> bool:
-    """
-    Hibrit Alt Başlık Sınıflandırıcı:
-    - Küçük harfle başlayan veya cümle ortası altı çizili uyarı ifadelerini ('bu durumda size...') kesinlikle reddeder.
-    - Kanonik TİTCK Alt Başlık Sözlüğü ile Levenshtein benzerliği (>= 0.84) hesaplar.
-    - Numaralı kullanım adımlarını ('1. Cihaz kapağının açılması', '3. İçine çekilmesi') yakalar.
-    """
     txt = line["text"].strip()
     norm = line["norm"]
 
-    if len(txt) < 3 or len(txt) > 115:
+    if len(txt) < 3 or len(txt) > 110:
         return False
     if RE_BULLET_START.match(txt) or txt.startswith("-") or txt.startswith("•"):
         return False
     if RE_FREQ_DEFINITION.search(norm):
         return False
-    # Küçük harfle başlayan hiçbir satır alt başlık olamaz (CLINIMIX altı çizili cümle devamı koruması)
+
     first_alpha = next((c for c in txt if c.isalpha()), None)
     if first_alpha and first_alpha.islower():
         return False
 
-    # Numaralı kullanım adımları (Örn: '1. Cihaz kapağının açılması', '3. İçine çekilmesi (İnhale edilmesi)')
-    if RE_NUMBERED_STEP_SUBHEADING.match(txt) and not txt.endswith("."):
+    if line["is_bold"] and RE_NUMBERED_STEP_SUBHEADING.match(txt) and not txt.endswith("."):
         return True
 
-    # İlaç adını (<= 50 karakter) soyutlayıp Kanonik Alt Başlık Sözlüğü ile Levenshtein karşılaştırması yap
     stripped = strip_drug_prefix(norm, drug_tokens)
-    for tmpl in CANONICAL_SUBHEADING_TEMPLATES:
-        if stripped == tmpl or levenshtein_similarity(stripped, tmpl) >= 0.85:
+    for tmpl in SUBHEADING_CATALOG:
+        if stripped == tmpl or levenshtein_similarity(stripped, tmpl) >= SUBHEADING_LEVENSHTEIN_THRESHOLD:
             return True
-        if len(stripped) <= 85 and stripped.endswith(tmpl):
+        if len(stripped) <= 80 and stripped.endswith(tmpl):
             return True
 
-    # Sözlük dışı özel alt başlıklar (ör. organ sistemleri: 'Göz hastalıkları', 'Böbrek hastalıkları:')
-    if line["is_bold"] and len(txt) <= 75:
+    if line["is_bold"] and 4 <= len(txt) <= 45:
         if txt.endswith(".") and not any(k in norm for k in ("kullanmayiniz", "dikkatli kullaniniz")):
             return False
-        # İçinde cümle fiili geçen uzun ifadeleri alt başlık yapma
-        if any(v in norm for v in ("olabilir", "verilecektir", "kesilmelidir", "gerekmektedir", "önerilir")):
+        if any(v in norm for v in ("olabilir", "verilecektir", "kesilmelidir", "gerekmektedir", "önerilir", "uygulanir")):
             return False
         return True
 
@@ -405,6 +433,9 @@ def extract_clean_lines(page: pymupdf.Page, page_num: int) -> List[dict]:
 
             max_size = max(s["size"] for s in spans)
             parts = []
+            cell_parts = []
+            curr_cell = []
+            prev_span_x1 = None
             has_bold = False
 
             for s in spans:
@@ -420,7 +451,16 @@ def extract_clean_lines(page: pymupdf.Page, page_num: int) -> List[dict]:
                     continue
 
                 stext = RE_SUPER_UNICODE.sub("", stext)
+                if prev_span_x1 is not None and (s["bbox"][0] - prev_span_x1) > 16.0 and curr_cell:
+                    cell_parts.append((curr_cell[0][0], " ".join(x[1] for x in curr_cell).strip()))
+                    curr_cell = []
+                if stext.strip():
+                    curr_cell.append((s["bbox"][0], stext.strip()))
+                    prev_span_x1 = s["bbox"][2]
                 parts.append(stext)
+
+            if curr_cell:
+                cell_parts.append((curr_cell[0][0], " ".join(x[1] for x in curr_cell).strip()))
 
             txt = re.sub(r"[ \t]{2,}", " ", "".join(parts)).strip()
             txt = re.sub(r"\s+:\s+", ": ", txt)
@@ -444,6 +484,7 @@ def extract_clean_lines(page: pymupdf.Page, page_num: int) -> List[dict]:
                 "block": bi,
                 "size": max_size,
                 "is_bold": has_bold,
+                "cells": cell_parts,
             })
 
     removed = set()
@@ -475,19 +516,102 @@ def extract_clean_lines(page: pymupdf.Page, page_num: int) -> List[dict]:
     return sorted(cleaned, key=lambda x: (x["bbox"][1], x["bbox"][0]))
 
 
+def build_table_from_zone_lines(zone_lines: List[dict], page_num: int = 1) -> Optional[TableData]:
+    """
+    Etkin Madde veya Yardımcı Maddeler bölgesindeki satırlarda çok sütunlu tablo dizilimi
+    (Örn: CLINIMIX-2 'Etkin maddeler | 1 L | 1.5 L | 2 L') varsa, yatay çizgiye ihtiyaç duymadan
+    doğrudan X ve Y koordinatlarından TableData inşa eder.
+    """
+    if len(zone_lines) < 2:
+        return None
+
+    # 1. Aynı Y hizasındaki (abs(y0_a - y0_b) <= 5.5 pt) satır ve hücreleri tek satırda (row) topla
+    y_rows: List[Tuple[float, List[Tuple[float, str]]]] = []
+    for l in sorted(zone_lines, key=lambda x: (x["bbox"][1], x["bbox"][0])):
+        y0 = l["bbox"][1]
+        cells = l.get("cells") or [(l["bbox"][0], l["text"])]
+        if y_rows and abs(y0 - y_rows[-1][0]) <= 5.5:
+            y_rows[-1][1].extend(cells)
+        else:
+            y_rows.append((y0, list(cells)))
+
+    # 2. Kaç satırda >= 2 sütun var kontrol et
+    multi_col_count = sum(1 for _, c_list in y_rows if len(c_list) >= 2)
+    if multi_col_count < 2:
+        return None
+
+    for _, c_list in y_rows:
+        c_list.sort(key=lambda x: x[0])
+
+    # 3. Sütun X koordinat çapalarını belirle
+    col_anchors: List[float] = []
+    for _, c_list in sorted(y_rows, key=lambda r: len(r[1]), reverse=True):
+        if len(c_list) >= 2:
+            col_anchors = [x[0] for x in c_list]
+            break
+
+    if len(col_anchors) < 2:
+        return None
+
+    num_cols = len(col_anchors)
+    structured_rows: List[List[str]] = []
+    for _, c_list in y_rows:
+        row_cells = [""] * num_cols
+        for x_pos, c_txt in c_list:
+            best_c = min(range(num_cols), key=lambda ci: abs(x_pos - col_anchors[ci]))
+            row_cells[best_c] = f"{row_cells[best_c]} {c_txt}".strip() if row_cells[best_c] else c_txt
+        if any(row_cells):
+            structured_rows.append(row_cells)
+
+    if len(structured_rows) < 2:
+        return None
+
+    x0 = min(l["bbox"][0] for l in zone_lines)
+    y0 = min(l["bbox"][1] for l in zone_lines)
+    x1 = max(l["bbox"][2] for l in zone_lines)
+    y1 = max(l["bbox"][3] for l in zone_lines)
+
+    return TableData(
+        page=page_num,
+        headers=structured_rows[0],
+        rows=structured_rows[1:],
+        bbox=[round(x0, 2), round(y0, 2), round(x1, 2), round(y1, 2)],
+    )
+
+
+def format_instruction_lines(line_objs: List[dict], drug_tokens: List[str]) -> str:
+    out_lines: List[str] = []
+    for l in line_objs:
+        txt = l["text"].strip()
+        norm = l["norm"]
+        if "uygulama yolu ve metodu" in norm or match_main_section_hybrid(norm, l["is_bold"], drug_tokens):
+            continue
+
+        if (l["is_bold"] and RE_NUMBERED_STEP_SUBHEADING.match(txt)) or (is_subheading_hybrid(l, drug_tokens) and len(txt) <= 50):
+            clean_h = txt.rstrip(":") + ":"
+            out_lines.append(clean_h)
+            continue
+
+        if RE_BULLET_START.match(txt) or txt.startswith("•") or txt.startswith("-"):
+            prefix = "  - " if txt.startswith("-") else "• "
+            out_lines.append(f"{prefix}{clean_bullet_prefix(txt)}")
+        else:
+            if out_lines and not out_lines[-1].endswith(":") and not out_lines[-1].endswith("."):
+                out_lines[-1] = f"{out_lines[-1]} {txt}"
+            else:
+                out_lines.append(txt)
+
+    return "\n".join(out_lines).strip()
+
+
 def extract_and_merge_page_figures(
     page: pymupdf.Page,
     page_num: int,
     page_lines: List[dict],
     prev_page_lines: List[dict],
     drug_tokens: List[str],
+    prev_page_last_fig_y1: float = 0.0,
 ) -> List[FigureRef]:
-    """
-    1. Sahte sayfa taramalarını ve QR kodları eler.
-    2. Yan yana (2'li veya Androvium gibi 3'lü) çizimleri tek bir birleşik çerçevede (union_bbox) birleştirir.
-    3. Sabit '3 satır' yerine, bir önceki görselden veya alt başlıktan başlayan TAM TALİMAT BLOĞUNU
-       (önceki sayfadan sarkan açıklamalar dahil!) görsele bağlar.
-    """
     raw_rects: List[pymupdf.Rect] = []
     page_w, page_h = page.rect.width, page.rect.height
     page_area = max(page.rect.get_area(), 1.0)
@@ -555,47 +679,70 @@ def extract_and_merge_page_figures(
     figures_out: List[FigureRef] = []
     prev_fig_bottom = 0.0
 
-    for u_rect, panel_cnt in merged_groups:
-        # 1. Görselin solunda/sağında aynı hizada açıklama var mı?
-        side_lines = [
-            l["text"] for l in page_lines
+    for g_idx, (u_rect, panel_cnt) in enumerate(merged_groups):
+        is_last_fig_on_page = (g_idx == len(merged_groups) - 1)
+
+        side_objs = [
+            l for l in page_lines
             if (l["bbox"][2] <= u_rect.x0 + 12 or l["bbox"][0] >= u_rect.x1 - 12)
             and l["bbox"][3] >= u_rect.y0 - 12 and l["bbox"][1] <= u_rect.y1 + 12
         ]
-        if side_lines:
-            instr = " ".join(side_lines)
+        if side_objs:
+            instr = format_instruction_lines(side_objs, drug_tokens)
         else:
-            # 2. Üstteki TAM AÇIKLAMA BLOĞUNU al (önceki görselin altından bu görselin üstüne kadar)
             above_objs = [
                 l for l in page_lines
                 if prev_fig_bottom - 5 <= l["bbox"][3] <= u_rect.y0 + 14 and len(l["text"]) > 2
             ]
-            # İçinde yeni bir alt başlık / adım başlığı varsa, en son adım başlığından itibaren tamamını al!
             start_idx = 0
             for idx_a, l_obj in enumerate(above_objs):
                 if is_subheading_hybrid(l_obj, drug_tokens) or match_main_section_hybrid(l_obj["norm"], l_obj["is_bold"], drug_tokens):
                     start_idx = idx_a
-            selected_above = [x["text"] for x in above_objs[start_idx:]]
+            selected_objs = list(above_objs[start_idx:])
 
-            # 3. [YENİ SAYFA KONTROLÜ]: Eğer görsel sayfanın üst kısmındaysa ve bu sayfada üstünde yazı yoksa,
-            # bir önceki sayfanın (prev_page_lines) sonundaki adım/açıklama bloğunu çek! (Sanohaler 4. adım & Androvium)
-            if not selected_above and prev_page_lines and u_rect.y0 < page_h * 0.38:
-                tail_candidates = prev_page_lines[-8:]
-                sub_start = max(0, len(tail_candidates) - 4)
-                for idx_p, p_obj in enumerate(tail_candidates):
-                    if is_subheading_hybrid(p_obj, drug_tokens):
-                        sub_start = idx_p
-                selected_above = [x["text"] for x in tail_candidates[sub_start:]]
-
-            # 4. Üstte de yoksa (Sitagem tedavi kürü şeması gibi), hemen altındaki ilk açıklama cümlesini al
-            if not selected_above:
-                below_objs = [
-                    l["text"] for l in page_lines
-                    if u_rect.y1 - 5 <= l["bbox"][1] <= u_rect.y1 + 55 and len(l["text"]) > 5
+            first_is_sub_dash = bool(selected_objs and selected_objs[0]["text"].lstrip().startswith("-"))
+            if (not selected_objs or first_is_sub_dash) and prev_page_lines and g_idx == 0 and u_rect.y0 < page_h * 0.42:
+                eligible_prev = [
+                    l for l in prev_page_lines if l["bbox"][1] >= prev_page_last_fig_y1 - 2
                 ]
-                selected_above = below_objs[:2]
+                tail_candidates = eligible_prev[-8:]
+                if tail_candidates:
+                    sub_start = max(0, len(tail_candidates) - 3)
+                    for idx_p in range(len(tail_candidates) - 1, -1, -1):
+                        p_obj = tail_candidates[idx_p]
+                        if is_subheading_hybrid(p_obj, drug_tokens) or p_obj["text"].strip().endswith(":"):
+                            sub_start = idx_p
+                            break
+                    selected_objs = list(tail_candidates[sub_start:]) + selected_objs
 
-            instr = " ".join(selected_above)
+            for idx_s, s_obj in enumerate(selected_objs):
+                if "asagidaki sema" in s_obj["norm"] or "asagidaki sekil" in s_obj["norm"]:
+                    selected_objs = selected_objs[idx_s:]
+                    break
+
+            above_text_norm = " ".join(x["norm"] for x in selected_objs)
+            has_explicit_fig_ref = bool(re.search(r"\b(?:sekil|resim)\s+[a-z0-9]\b", above_text_norm))
+
+            if is_last_fig_on_page:
+                prev_bottom_y = u_rect.y1
+                for l in page_lines:
+                    if l["bbox"][1] < u_rect.y1 - 4:
+                        continue
+                    max_gap = 45.0 if prev_bottom_y == u_rect.y1 else 22.0
+                    if l["bbox"][1] - prev_bottom_y > max_gap:
+                        break
+                    if has_explicit_fig_ref and (RE_BULLET_START.match(l["text"]) or l["text"].startswith("•") or l["text"].startswith("-")):
+                        break
+                    if (
+                        is_subheading_hybrid(l, drug_tokens)
+                        or match_main_section_hybrid(l["norm"], l["is_bold"], drug_tokens)
+                        or (l["text"].strip().isupper() and len(l["text"].strip()) >= 5)
+                    ):
+                        break
+                    selected_objs.append(l)
+                    prev_bottom_y = l["bbox"][3]
+
+            instr = format_instruction_lines(selected_objs, drug_tokens)
 
         prev_fig_bottom = u_rect.y1
         figures_out.append(
@@ -603,7 +750,7 @@ def extract_and_merge_page_figures(
                 page=page_num,
                 bbox=[round(v, 2) for v in tuple(u_rect)],
                 merged_panel_count=panel_cnt,
-                instruction_text=instr.strip(),
+                instruction_text=instr,
             )
         )
 
@@ -658,18 +805,12 @@ def is_real_data_table(cleaned_rows: List[List[str]]) -> Tuple[bool, List[List[s
 def extract_tables_and_warning_boxes(
     page: pymupdf.Page, page_num: int, page_lines: List[dict]
 ) -> Tuple[List[TableData], List[Tuple[int, List[float], str]]]:
-    """
-    [KRİTİK DÜZELTME]: Sayfada vektörel çizim (Örn: Androvium 4. sayfadaki saç/el çizimleri) olduğu için
-    len(drawings) > 600 olduğunda tablo aramayı iptal etmek yerine, çizimleri süzüp sadece tablo
-    ızgara çizgilerini (width >= 18 veya height >= 12) find_tables'a verir!
-    """
     tables_out: List[TableData] = []
     warning_boxes: List[Tuple[int, List[float], str]] = []
     box_rects: List[pymupdf.Rect] = []
 
     try:
         raw_drawings = page.get_drawings()
-        # Vektörel illüstrasyonların minik kıvrımlarını ele, sadece tablo/çerçeve çizgilerini tut
         if len(raw_drawings) > 450:
             grid_drawings = [
                 d for d in raw_drawings
@@ -702,11 +843,28 @@ def extract_tables_and_warning_boxes(
                     extracted = t.extract()
                     if not extracted:
                         continue
-                    cleaned_rows = [
-                        [fix_legacy_encoding(re.sub(r"\s+", " ", (cell or "")).strip()) for cell in row]
-                        for row in extracted
-                    ]
-                    is_valid, pruned_rows = is_real_data_table(cleaned_rows)
+
+                    expanded_extracted = []
+                    for row in extracted:
+                        split_cells = [
+                            [fix_legacy_encoding(re.sub(r"\s+", " ", ln).strip()) for ln in (cell or "").splitlines() if ln.strip()]
+                            for cell in row
+                        ]
+                        non_empty_counts = [len(sc) for sc in split_cells if len(sc) > 0]
+                        max_lines = max(non_empty_counts, default=0)
+                        if max_lines >= 3 and len(non_empty_counts) >= 2 and (max(non_empty_counts) - min(non_empty_counts) <= 2):
+                            for line_idx in range(max_lines):
+                                expanded_extracted.append([
+                                    sc[line_idx] if line_idx < len(sc) else ""
+                                    for sc in split_cells
+                                ])
+                        else:
+                            expanded_extracted.append([
+                                fix_legacy_encoding(re.sub(r"\s+", " ", (cell or "")).strip())
+                                for cell in row
+                            ])
+
+                    is_valid, pruned_rows = is_real_data_table(expanded_extracted)
                     if not is_valid:
                         continue
 
@@ -752,7 +910,7 @@ def parse_single_kt(pdf_path: Path, meta_record: dict) -> DrugDocument:
     sha256_hex = hashlib.sha256(raw_bytes).hexdigest()
 
     drug_tokens = [
-        normalize(w) for w in re.split(r"[\s/(),%-]+", meta_record.get("name", "")) if len(w) >= 3
+        normalize(w) for w in re.split(r"[\s/(),%-]+", meta_record.get("name", "")) if len(w) >= 1
     ]
 
     all_lines: List[dict] = []
@@ -764,6 +922,7 @@ def parse_single_kt(pdf_path: Path, meta_record: dict) -> DrugDocument:
     with pymupdf.open(pdf_path) as doc:
         total_pages = doc.page_count
         prev_p_lines: List[dict] = []
+        prev_last_fig_y1: float = 0.0
         staff_cutoff_reached = False
 
         for pi in range(total_pages):
@@ -773,40 +932,69 @@ def parse_single_kt(pdf_path: Path, meta_record: dict) -> DrugDocument:
             page = doc[pi]
             p_lines = extract_clean_lines(page, pn)
 
-            # [KRİTİK KURAL]: Sayfada 'SAĞLIK PERSONELİ İÇİNDİR' başlığı varsa, tam o satırda belgeyi kes!
+            # 1. 'SAĞLIK PERSONELİ İÇİNDİR' kesim kontrolü
             kept_page_lines = []
             cutoff_y = page.rect.height + 100.0
-            for l in p_lines:
-                if RE_HEALTH_STAFF_CUTOFF.search(l["norm"]):
+            for idx_l, l in enumerate(p_lines):
+                two_line_norm = l["norm"]
+                if idx_l + 1 < len(p_lines):
+                    two_line_norm = f"{l['norm']} {p_lines[idx_l + 1]['norm']}"
+
+                if RE_HEALTH_STAFF_CUTOFF.search(l["norm"]) or RE_HEALTH_STAFF_CUTOFF.search(two_line_norm):
                     has_health_staff = True
                     staff_cutoff_reached = True
                     cutoff_y = l["bbox"][1]
                     break
                 kept_page_lines.append(l)
 
-            all_lines.extend(kept_page_lines)
-
-            # Görselleri ve tabloları da yalnızca kesim noktasının (cutoff_y) üstündeyse al!
-            p_figs = extract_and_merge_page_figures(page, pn, kept_page_lines, prev_p_lines, drug_tokens)
-            all_figures.extend([f for f in p_figs if f.bbox[1] < cutoff_y - 5])
-
+            # 2. Tabloları çıkar ve tablo BBox'ları içine düşen satırları düz metinden MASKELE!
             p_tables, p_wboxes = extract_tables_and_warning_boxes(page, pn, kept_page_lines)
-            all_tables.extend([t for t in p_tables if t.bbox[1] < cutoff_y - 5])
+            valid_p_tables = [t for t in p_tables if t.bbox[1] < cutoff_y - 5]
+
+            if valid_p_tables:
+                non_table_lines = []
+                for l in kept_page_lines:
+                    l_rect = pymupdf.Rect(l["bbox"])
+                    inside_any_table = False
+                    for tbl in valid_p_tables:
+                        t_rect = pymupdf.Rect(tbl.bbox) + (-4, -4, 4, 4)
+                        inter = l_rect & t_rect
+                        if not inter.is_empty and (inter.get_area() / max(l_rect.get_area(), 1.0)) > 0.55:
+                            inside_any_table = True
+                            break
+                    if not inside_any_table:
+                        non_table_lines.append(l)
+                kept_page_lines = non_table_lines
+
+            all_lines.extend(kept_page_lines)
+            all_tables.extend(valid_p_tables)
             all_warning_boxes.extend([wb for wb in p_wboxes if wb[1][1] < cutoff_y - 5])
 
+            p_figs = extract_and_merge_page_figures(
+                page, pn, kept_page_lines, prev_p_lines, drug_tokens, prev_last_fig_y1
+            )
+            valid_p_figs = [f for f in p_figs if f.bbox[1] < cutoff_y - 5]
+            all_figures.extend(valid_p_figs)
+
             prev_p_lines = kept_page_lines
+            prev_last_fig_y1 = max((f.bbox[3] for f in valid_p_figs), default=0.0)
 
     full_norm_text = " ".join(l["norm"] for l in all_lines)
     full_raw_text = "\n".join(l["text"] for l in all_lines)
     needs_ocr = len(RE_DIRTY_OCR_SIGNAL.findall(full_raw_text)) >= 2
 
-    # 1. Künye Bilgileri (CLINIMIX-2 Tablolu Etkin Madde ve NİMBEX Çok Satırlı Etkin Madde Desteği)
+    # 3. Künye Bilgileri (Etkin Madde ve Yardımcı Madde Tablo/Metin Çıkarımı)
     first_page_lines = [l for l in all_lines if l["page"] == 1]
     extracted_title = None
     route_str = None
     active_str = meta_record.get("active_ingredient") or ""
+    active_table_obj: Optional[TableData] = None
     excipients_str = None
-    preamble_active_tables: List[TableData] = []
+    excipients_table_obj: Optional[TableData] = None
+    claimed_tables: set = set()
+
+    active_found = False
+    excipient_found = False
 
     for idx, l in enumerate(first_page_lines):
         if "kullanma talimat" in l["norm"] and extracted_title is None:
@@ -826,44 +1014,61 @@ def parse_single_kt(pdf_path: Path, meta_record: dict) -> DrugDocument:
         if route_str is None and RE_ROUTE.search(l["norm"]) and len(l["text"]) < 130:
             route_str = clean_bullet_prefix(l["text"])
 
-        if re.search(r"^\W*etkin\s+madde", l["norm"]):
-            act_y0 = l["bbox"][1]
-            act_y1 = 9999.0
+        # A) ETKİN MADDE (Sadece ilk 'Etkin madde:' başlığında tetiklenir; tablo içindeki 'Etkin maddeler' satırında tekrar tetiklenmez!)
+        if not active_found and re.search(r"^\W*etkin\s+madde", l["norm"]):
+            active_found = True
             cleaned = clean_bullet_prefix(l["text"])
-            act_parts = [re.sub(r"^etkin\s+madde(?:\(ler\)|ler)?\s*:?\s*", "", cleaned, flags=re.IGNORECASE).strip()]
+            inline_val = re.sub(r"^etkin\s+madde(?:\(ler\)|ler)?\s*:?\s*", "", cleaned, flags=re.IGNORECASE).strip()
+            zone_lines = []
             for nxt in first_page_lines[idx + 1 :]:
                 if (
                     re.search(r"^\W*yardimci\s+madde", nxt["norm"])
                     or "bu ilaci kullanmaya" in nxt["norm"]
                     or "bu kullanma talimatini" in nxt["norm"]
                     or "bu kullanma talimatinda" in nxt["norm"]
+                    or "ek izlemeye" in nxt["norm"]
                 ):
-                    act_y1 = nxt["bbox"][1]
                     break
-                act_parts.append(nxt["text"])
+                zone_lines.append(nxt)
 
-            # 1. sayfada Etkin Madde ile Yardımcı Maddeler arasında tablo var mı? (CLINIMIX-2)
-            for tbl in all_tables:
-                if tbl.page == 1 and tbl.bbox[1] >= act_y0 - 10 and tbl.bbox[3] <= act_y1 + 15:
-                    preamble_active_tables.append(tbl)
-
-            if preamble_active_tables:
-                tbl0 = preamble_active_tables[0]
-                row_summaries = [
-                    f"{r[0]} ({', '.join(r[1:])})" for r in tbl0.rows if r and r[0]
-                ]
-                active_str = "; ".join(row_summaries[:12])
+            act_y0 = l["bbox"][1]
+            act_y1 = zone_lines[-1]["bbox"][3] if zone_lines else l["bbox"][3]
+            p1_tbls = [
+                t for t in all_tables
+                if t.page == 1 and t.bbox[1] >= act_y0 - 10 and t.bbox[3] <= act_y1 + 20
+            ]
+            if p1_tbls:
+                active_table_obj = p1_tbls[0]
+                claimed_tables.add((active_table_obj.page, tuple(active_table_obj.bbox)))
             else:
+                active_table_obj = build_table_from_zone_lines(zone_lines, page_num=1)
+
+            if active_table_obj is not None:
+                hdrs = active_table_obj.headers[1:] if len(active_table_obj.headers) > 1 else []
+                row_items = []
+                for r in active_table_obj.rows:
+                    if not r or not r[0]:
+                        continue
+                    vals = ", ".join(
+                        f"{hdrs[i]}: {v}" if i < len(hdrs) and hdrs[i] else v
+                        for i, v in enumerate(r[1:])
+                        if v
+                    )
+                    row_items.append(f"{r[0]} ({vals})" if vals else r[0])
+                active_str = " | ".join(row_items)
+            else:
+                act_parts = ([inline_val] if inline_val else []) + [x["text"] for x in zone_lines]
                 joined_act = " ".join(p for p in act_parts if p).strip()
                 if joined_act:
                     active_str = joined_act
 
-        if re.search(r"^\W*yardimci\s+madde", l["norm"]):
+        # B) YARDIMCI MADDELER (Hem düz metin hem tablo destekli)
+        if not excipient_found and re.search(r"^\W*yardimci\s+madde", l["norm"]):
+            excipient_found = True
             cleaned = clean_bullet_prefix(l["text"])
-            exc_parts = [
-                re.sub(r"^yard[ıi]mc[ıi]\s+madde(?:\(ler\)|ler)?\s*:?\s*", "", cleaned, flags=re.IGNORECASE).strip()
-            ]
-            for nxt in first_page_lines[idx + 1 : idx + 6]:
+            inline_exc = re.sub(r"^yard[ıi]mc[ıi]\s+madde(?:\(ler\)|ler)?\s*:?\s*", "", cleaned, flags=re.IGNORECASE).strip()
+            exc_zone_lines = []
+            for nxt in first_page_lines[idx + 1 : idx + 25]:
                 if (
                     "bu ilaci kullanmaya" in nxt["norm"]
                     or "bu kullanma talimatini" in nxt["norm"]
@@ -871,8 +1076,14 @@ def parse_single_kt(pdf_path: Path, meta_record: dict) -> DrugDocument:
                     or "ek izlemeye" in nxt["norm"]
                 ):
                     break
-                exc_parts.append(nxt["text"])
-            excipients_str = " ".join(p for p in exc_parts if p).strip()
+                exc_zone_lines.append(nxt)
+
+            excipients_table_obj = build_table_from_zone_lines(exc_zone_lines, page_num=1)
+            if excipients_table_obj is not None:
+                excipients_str = " | ".join(" - ".join(c for c in r if c) for r in excipients_table_obj.rows)
+            else:
+                exc_parts = ([inline_exc] if inline_exc else []) + [x["text"] for x in exc_zone_lines]
+                excipients_str = " ".join(p for p in exc_parts if p).strip()
 
     holder_str, maker_str, pdf_app_date = None, None, None
     for idx, l in enumerate(all_lines):
@@ -891,7 +1102,7 @@ def parse_single_kt(pdf_path: Path, meta_record: dict) -> DrugDocument:
 
     has_triangle = ("ek izlemeye tabidir" in full_norm_text) or ("▼" in full_raw_text) or ("\u25bc" in full_raw_text)
 
-    # 2. İçindekiler (TOC) Fihristini İzole Et
+    # 4. İçindekiler (TOC) Fihristini İzole Et
     toc_end_idx = -1
     for idx, l in enumerate(all_lines):
         if l["page"] <= 2 and "basliklari yer almaktadir" in l["norm"]:
@@ -906,7 +1117,7 @@ def parse_single_kt(pdf_path: Path, meta_record: dict) -> DrugDocument:
 
     body_lines = all_lines[toc_end_idx + 1 :] if toc_end_idx >= 0 else all_lines
 
-    # 3. Gövdeyi 1..5 Ana Bölümlere Ayır
+    # 5. Gövdeyi 1..5 Ana Bölümlere Ayır
     sections_raw: Dict[int, dict] = {}
     current_sec_id: Optional[int] = None
     skip_until_idx = -1
@@ -972,16 +1183,10 @@ def parse_single_kt(pdf_path: Path, meta_record: dict) -> DrugDocument:
 
             sections_raw[current_sec_id]["lines"].append(l)
 
-    # 4. Alt Başlık Paketleme + Bölüm Sınırlarına Göre Kesin Görsel/Tablo Bağlama
+    # 6. Alt Başlık Paketleme
     chunks: List[SectionChunk] = []
     chunk_counter = 0
     claimed_figures: set = set()
-    claimed_tables: set = set()
-
-    # CLINIMIX-2 gibi 1. sayfada Etkin Madde tablosu varsa, tekrar bağlanmaması için işaretle
-    for ptbl in preamble_active_tables:
-        claimed_tables.add((ptbl.page, tuple(ptbl.bbox)))
-
     sorted_sec_ids = sorted(sections_raw.keys())
 
     for s_idx, sec_id in enumerate(sorted_sec_ids):
@@ -994,7 +1199,6 @@ def parse_single_kt(pdf_path: Path, meta_record: dict) -> DrugDocument:
         printed_heading = sec_info["printed_heading"]
         target_budget, max_ceiling = SECTION_TOKEN_BUDGETS.get(sec_id, (350, 440))
 
-        # Bu ana bölümün kapsadığı kesin (sayfa, y) aralığı (Androvium %2'de sayfa sonundaki 3 kafa şemasının kaçmaması için!)
         sec_start_page = sec_info["heading_page"]
         sec_start_y = sec_info["heading_y0"]
         if s_idx + 1 < len(sorted_sec_ids):
@@ -1006,15 +1210,18 @@ def parse_single_kt(pdf_path: Path, meta_record: dict) -> DrugDocument:
             sec_end_y = 9999.0
 
         sub_blocks = []
-        curr_sub_title = "Genel Bilgiler"
+        curr_sub_title = printed_heading
         curr_sub_lines = []
 
         for l in sec_lines:
             if is_subheading_hybrid(l, drug_tokens):
+                new_title = l["text"].rstrip(":")
                 if curr_sub_lines:
                     sub_blocks.append((curr_sub_title, curr_sub_lines))
-                curr_sub_title = l["text"].rstrip(":")
-                curr_sub_lines = []
+                    curr_sub_title = new_title
+                    curr_sub_lines = []
+                else:
+                    curr_sub_title = f"{curr_sub_title}\n### {new_title}"
             else:
                 curr_sub_lines.append(l)
 
@@ -1056,10 +1263,6 @@ def parse_single_kt(pdf_path: Path, meta_record: dict) -> DrugDocument:
                             claimed_figures.add(fig_key)
 
             bound_tables = []
-            # Bölüm 1'in ilk chunk'ına 1. sayfadaki Etkin Madde tablosunu (CLINIMIX-2) bağla!
-            if sec_id == 1 and not sec_chunk_indices and preamble_active_tables:
-                bound_tables.extend(preamble_active_tables)
-
             for tbl in all_tables:
                 tbl_key = (tbl.page, tuple(tbl.bbox))
                 if tbl_key in claimed_tables:
@@ -1084,7 +1287,12 @@ def parse_single_kt(pdf_path: Path, meta_record: dict) -> DrugDocument:
                     if x["text"] not in boxed:
                         boxed.append(x["text"])
 
-            clean_hierarchy = [t for t in sub_titles if t != "Genel Bilgiler"]
+            clean_hierarchy = []
+            for raw_t in sub_titles:
+                for part_t in raw_t.split("\n### "):
+                    if part_t != printed_heading and part_t not in clean_hierarchy:
+                        clean_hierarchy.append(part_t)
+
             locative_prefix = (
                 f"[İlaç: {meta_record['name']} | "
                 f"Etkin Madde: {active_str[:120] or 'Belirtilmemiş'} | "
@@ -1177,7 +1385,6 @@ def parse_single_kt(pdf_path: Path, meta_record: dict) -> DrugDocument:
         if packed_md:
             emit_chunk(packed_titles, packed_md, packed_objs, False, f"{sha256_hex[:8]}_s{sec_id}_p{pack_group_idx}")
 
-        # Bölümün en sonunda (yeni sayfaya sarktığı için) açıkta kalan görsel/tablo varsa bu bölümün son chunk'ına bağla!
         if sec_chunk_indices:
             last_c = chunks[sec_chunk_indices[-1]]
             if sec_id in (1, 2, 3):
@@ -1208,9 +1415,7 @@ def parse_single_kt(pdf_path: Path, meta_record: dict) -> DrugDocument:
                     last_c.tables.append(tbl)
                     claimed_tables.add(tbl_key)
 
-    # ========================================================================
-    # 5. KATI ŞEMA DENETÇİSİ (STRICT GATEKEEPER - İNSAN MÜDAHALESİ KURALI)
-    # ========================================================================
+    # 7. Katı Şema Denetçisi (Strict Gatekeeper)
     captured_secs = sorted(sections_raw.keys())
     missing_mandatory: List[str] = []
 
@@ -1226,7 +1431,7 @@ def parse_single_kt(pdf_path: Path, meta_record: dict) -> DrugDocument:
     )
     if "dikkatli" not in all_subheadings_norm and "kullanmayiniz" not in all_subheadings_norm:
         missing_mandatory.append("Bölüm 2 Alt Başlıkları (KULLANMAYINIZ / DİKKATLİ KULLANINIZ)")
-    if "uygun kullanim" not in all_subheadings_norm and "uygulama yolu" not in all_subheadings_norm:
+    if "uygun kullanim" not in all_subheadings_norm and "uygulama yolu" not in all_subheadings_norm and "kullanma talimatlari" not in all_subheadings_norm:
         missing_mandatory.append("Bölüm 3 Alt Başlıkları (Uygun kullanım / Uygulama yolu)")
 
     human_intervention = len(missing_mandatory) > 0
@@ -1239,7 +1444,9 @@ def parse_single_kt(pdf_path: Path, meta_record: dict) -> DrugDocument:
         alternative_names=meta_record.get("alternative_names", []),
         pdf_extracted_drug_title=extracted_title,
         active_substance=active_str,
+        active_substance_table=active_table_obj,
         excipients=excipients_str,
+        excipients_table=excipients_table_obj,
         administration_route=route_str,
         marketing_authorisation_holder=holder_str,
         manufacturer=maker_str,
@@ -1340,7 +1547,7 @@ def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     print("=" * 80)
-    print(f"🧪 60 DOSYALIK PİLOT PARSER v2.9 (HİBRİT SÖZLÜK + BÖLÜM 6 İZOLASYONU) | {TOKEN_COUNTER.mode}")
+    print(f"🧪 60 DOSYALIK PİLOT PARSER v3.3 (KOORDİNAT TABLOLU & 35 KARAKTER SINIRLI) | {TOKEN_COUNTER.mode}")
     print("=" * 80)
 
     started = time.perf_counter()
@@ -1350,8 +1557,9 @@ def main():
     total_figures = 0
     merged_panel_figs = 0
     total_tables = 0
+    meta_tables_count = 0
     staff_isolated_count = 0
-    human_review_count = 0
+    ocr_flagged_files = []
 
     for fname, bucket in sample_60:
         pdf_path = KT_DIR / fname
@@ -1363,8 +1571,10 @@ def main():
             bucket_golden[bucket] += 1
         if parsed_doc.has_health_staff_section:
             staff_isolated_count += 1
-        if parsed_doc.human_intervention_required:
-            human_review_count += 1
+        if parsed_doc.active_substance_table or parsed_doc.excipients_table:
+            meta_tables_count += 1
+        if parsed_doc.needs_visual_ocr:
+            ocr_flagged_files.append((fname, parsed_doc.primary_drug_name))
 
         total_chunks += len(parsed_doc.chunks)
         for c in parsed_doc.chunks:
@@ -1377,7 +1587,7 @@ def main():
             json.dump(asdict(parsed_doc), out_f, ensure_ascii=False, indent=2)
 
     elapsed = time.perf_counter() - started
-    print(f"\n✅ PİLOT PARSER v2.9 TAMAMLANDI ({elapsed:.2f} saniye)")
+    print(f"\n✅ PİLOT PARSER v3.3 TAMAMLANDI ({elapsed:.2f} saniye)")
     print("-" * 80)
     print(f"{'KATEGORİ':<32} | {'SEÇİLEN':<8} | {'5 BÖLÜM TAM (GOLDEN)':<22}")
     print("-" * 80)
@@ -1387,8 +1597,9 @@ def main():
     print(f"Toplam Üretilen Hasta Chunk'ı (Bölüm 1..5)     : {total_chunks}")
     print(f"Bölüm 6 (Sağlık Personeli) Kesilip İzole Edilen: {staff_isolated_count} dosya")
     print(f"Hasta Kullanım Şeması (Bölüm 6 Hariç Net)      : {total_figures} (Çoklu Birleşen: {merged_panel_figs})")
-    print(f"Doğrulanmış Veri Tablosu (Etkin Madde + Doz)   : {total_tables}")
-    print(f"Katı Şema Denetimi (İnsan Müdahalesi Bayrağı)  : {human_review_count} dosya")
+    print(f"1. Sayfa Etkin/Yardımcı Madde Tablosu Yakalanan: {meta_tables_count} dosya (CLINIMIX-2 vb.)")
+    print(f"Doğrulanmış Gövde Veri Tablosu                 : {total_tables}")
+    print(f"Docling Görsel OCR Kuyruğuna Ayrılan Kirli PDF : {len(ocr_flagged_files)} dosya")
     print("=" * 80)
 
 
