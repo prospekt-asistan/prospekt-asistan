@@ -41,6 +41,7 @@ AUDIT_DIR = ROOT.parent / "data" / "pilot_parsed_60" / "visual_audit"
 DOCS_JSON_PATH = AUDIT_DIR / "ocr_onayli_dokumanlar.json"
 AMBIGUOUS_JSON_PATH = AUDIT_DIR / "top3_belirsiz_adaylar.json"
 ADMIN_DICT_PATH = AUDIT_DIR / "admin_sozluk.json"
+OVERRIDES_JSON_PATH = AUDIT_DIR / "belge_duzeltmeleri.json"
 REPORT_HTML_PATH = AUDIT_DIR / "docling_noisy_channel_raporu.html"
 
 SERVER_PORT = 8765
@@ -114,7 +115,7 @@ RE_HEALTH_STAFF_CUTOFF = compile_tr(
     r"^(?:aşağıdaki\s+bilgiler|bu\s+bölümdeki\s+bilgiler).{0,90}?(?:uygulayacak\s+sağlık\s+personeli|sağlık\s+personeli|doktorlar|hekimler)(?:\s+içindir)?"
 )
 RE_REPORTING_START = compile_tr(
-    r"^yan\s+etkilerin\s+rapor|^e[gğ]er\s+bu\s+kullanma\s+[t1iı]al[i1ınhm]{2,6}at[i1ı]nda\s+(?:bahsi\s+ge[cç]meyen|de[gğ]inilmeyen)"
+    r"^yan\s+etkilerin\s+rapor|bahsi\s+ge[cç]meyen\s+herhangi\s+bir\s+yan\s+e[tl]ki|de[gğ]inilmeyen\s+herhangi\s+bir\s+yan\s+e[tl]ki"
 )
 RE_FOOTER_START = compile_tr(
     r"^(?:ruh?l?[i1ı]?sat\s*sah[i1l|ı]{1,5}|[uü][r1ı]et[i1l]m\s*yer[it1]|üretici|lisans\s*sahibi)\s*:?|^bu\s+(?:kullanma|lwllanma)\s+talimat[i1].{0,45}?(?:onaylan|oııaylan|onay)"
@@ -187,7 +188,7 @@ class UnifiedMedicalOcrEngine:
                 with pymupdf.open(p) as doc:
                     for page in doc:
                         txt = page.get_text("text")
-                        words = re.findall(r"[a-zA-ZçğıöşüÇĞİÖŞÜ]{1,}", txt)
+                        words = re.findall(r"(?<!['’])\b[a-zA-ZçğıöşüÇĞİÖŞÜ]{2,}\b", txt)
                         lows = [tr_lower(w) for w in words]
                         for i, (exact_w, lw) in enumerate(zip(words, lows)):
                             if any(bad in lw for bad in ("ıı", "q", "lll")) or ("ii" in lw and "antiinflam" not in lw):
@@ -233,7 +234,7 @@ class UnifiedMedicalOcrEngine:
         return None
 
     def is_morphologically_valid(self, w_low: str) -> bool:
-        if not w_low:
+        if not w_low or len(w_low) < 2:
             return False
         if "antiinflamatuvar" in w_low:
             return True
@@ -311,7 +312,7 @@ class UnifiedMedicalOcrEngine:
         return None
 
     def viterbi_segment_line(self, line: str) -> str:
-        tokens = line.split(" ")
+        tokens = line.split()
         n = len(tokens)
         if n < 2:
             return line
@@ -375,7 +376,7 @@ class UnifiedMedicalOcrEngine:
                     f_merged = self.word_freq[cand_match]
                     merge_score = (math.log10(f_merged) * span * 1.45) - (math.log10(min_bigram + 1) * 1.5)
                     if dp[i] + merge_score > dp[i + span]:
-                        rep = tr_capitalize(cand_match) if sub_toks[0][0].isupper() else cand_match
+                        rep = tr_capitalize(cand_match) if (sub_toks[0] and sub_toks[0][0].isupper()) else cand_match
                         dp[i + span] = dp[i] + merge_score
                         back[i + span] = (i, rep + punct)
 
@@ -849,6 +850,55 @@ class UnifiedMedicalOcrEngine:
             "elki": "etki",
             "ıneydana": "meydana",
             "gelnıesi": "gelmesi",
+            "adlandinlan": "adlandırılan",
+            "arbrabilir": "artırabilir",
+            "fazlasinz": "fazlasını",
+            "kullanmtssantz": "kullanmışsanız",
+            "erisemeyeeeki": "erişemeyeceği",
+            "ilaye": "ilave",
+            "doklorunuza": "doktorunuza",
+            "durumdaysanrz": "durumdaysanız",
+            "korunına": "korunma",
+            "uzmanl": "uzmanı",
+            "iıe": "ile",
+            "hastalığıru": "hastalığını",
+            "kanrnızda": "kanınızda",
+            ";ükselmesine": "yükselmesine",
+            "miktannın": "miktarının",
+            "sorl": "son",
+            "hıllandınız": "kullandınız",
+            "eczacnnza": "eczacınıza",
+            "kullanmayr": "kullanmayı",
+            "beliıtilerin": "belirtilerin",
+            "yaygln": "yaygın",
+            "ctkiler": "etkiler",
+            "ctkilcr": "etkiler",
+            "tıkaıuklık": "tıkanıklık",
+            "bayrlma": "bayılma",
+            "yizae": "yüzde",
+            "kansrzlık": "kansızlık",
+            "sayıslıun": "sayısının",
+            "sayısnxn": "sayısının",
+            "]<rzarma": "kızarma",
+            "kırmıa": "kırmızı",
+            "oımayan": "olmayan",
+            "kusm4": "kusma,",
+            "karrn": "karın",
+            "anaflaksi": "anafilaksi",
+            "aledik": "alerjik",
+            "ltıkopeni": "lökopeni",
+            "sayılannın": "sayılarının",
+            "yeya": "veya",
+            "kullanmaıuz": "kullanımınız",
+            "srrasrnda": "sırasında",
+            "ohaya": "ortaya",
+            "yukanda": "yukarıda",
+            "taysiye": "tavsiye",
+            "doklorunuzo": "doktorunuza",
+            "eczaclnlza": "eczacınıza",
+            "ağıısı": "ağrısı",
+            "kontro]": "kontrol",
+            "enfeksiyoz" : "enfeksiyöz",
         }
 
         if w_low in SCANNER_MAP:
@@ -864,7 +914,9 @@ class UnifiedMedicalOcrEngine:
             return tr_capitalize(compound_split) if raw_word[0].isupper() else compound_split
 
         s = w_low
-        s = s.replace("i.i", "ü").replace("i.s", "üs").replace("ii", "ü").replace("ıı", "n")
+        s = s.replace("i.i", "ü").replace("i.s", "üs").replace("ii", "ü")
+        if len(s) >= 3:
+            s = s.replace("ıı", "n")
         s = s.replace("]", "l").replace("§", "ş").replace("q", "a")
         if "|" in s:
             c_l = s.replace("|", "l").replace("latda", "larda")
@@ -893,7 +945,10 @@ class UnifiedMedicalOcrEngine:
             s = re.sub(r"acakür?$", "acaktır", s)
         if len(s) >= 5 and s.endswith("o") and s not in ("bando", "kilo", "depo", "radyo", "tablo"):
             s = s[:-1] + "a"
-
+        
+        if s in SCANNER_MAP:
+            mapped = SCANNER_MAP[s]
+            return tr_capitalize(mapped) if raw_word[0].isupper() and not mapped[0].isupper() else mapped
         return s
 
 
@@ -958,17 +1013,19 @@ def extract_ordered_clean_page_lines(page: pymupdf.Page) -> Tuple[List[dict], bo
         txt = item["text"]
         bbox = item["bbox"]
 
-        if RE_PAGE_NUM_NOISE.fullmatch(txt) and ("/" in txt or bbox[1] > page_h * 0.82 or bbox[3] < page_h * 0.10):
+        if RE_PAGE_NUM_NOISE.fullmatch(txt) and (bbox[1] > page_h * 0.84 or bbox[3] < page_h * 0.10):
             continue
         if RE_EBYS.search(ascii_skeleton(txt)):
             continue
 
-        if re.fullmatch(r"[1-5]\s*[.,)]", txt) and i + 1 < len(merged_floating):
-            nxt = merged_floating[i + 1].copy()
-            nxt["text"] = f"{txt} {nxt['text']}"
-            merged_lines.append(nxt)
-            skip_next = True
-            continue
+        if re.match(r"^\s*[1-5]\s*[.,)\-].+kullan\s*$", txt, flags=re.IGNORECASE) and i + 1 < len(merged_floating):
+         nxt_t = merged_floating[i + 1]["text"].strip()
+         if re.fullmatch(r"[ıi1l]l[ıi1l]r\??", nxt_t, flags=re.IGNORECASE):
+             cur_copy = item.copy()
+             cur_copy["text"] = f"{txt.rstrip()}{nxt_t}"
+             merged_lines.append(cur_copy)
+             skip_next = True
+             continue
 
         # Kopuk sıklık açıklamalarını ('Yaygın\n: 10 hastanın...') tek satırda birleştir
         if i + 1 < len(merged_floating) and merged_floating[i + 1]["text"].lstrip().startswith(":"):
@@ -990,15 +1047,17 @@ def extract_ordered_clean_page_lines(page: pymupdf.Page) -> Tuple[List[dict], bo
                     skip_next = True
             continue
 
-        if re.match(r"^(?:[o•●▪\uf0b7]|\.|ı|')\s+", txt):
-            rest_txt = re.sub(r"^(?:[o•●▪\uf0b7]|\.|ı|')\s+", "", txt)
+        if re.match(r"^(?:[oe•●▪\uf0b7_]|\.|ı|')\s+", txt):
+            rest_txt = re.sub(r"^(?:[oe•●▪\uf0b7_]|\.|ı|')\s+", "", txt)
             if rest_txt and (rest_txt[0].isupper() or rest_txt.startswith("(")):
                 txt = f"• {rest_txt}"
             else:
                 txt = rest_txt
 
-        # '-Nefes', '-GOz', '-Deride' gibi bitişik tireli maddeleri '• ' yap
-        if re.match(r"^-[A-ZÇĞİÖŞÜa-zçğıöşü]{2,}", txt):
+        # Bitişik tek tırnakla başlayan madde satırları ("'Bu ilacın...", "'Bu talimatta...")
+        if re.match(r"^['’][A-ZÇĞİÖŞÜ]", txt) and not re.search(r"['’]\s+", txt[1:]):
+            txt = "• " + txt[1:]
+        if re.match(r"^-[A-ZÇĞİÖŞÜ][a-zA-ZçğıöşüÇĞİÖŞÜ]{2,}", txt):
             txt = "• " + txt[1:].lstrip()
 
         item["text"] = txt
@@ -1055,6 +1114,233 @@ def extract_ordered_clean_page_lines(page: pymupdf.Page) -> Tuple[List[dict], bo
 
     return filtered_lines, staff_cutoff_hit
 
+def passes_critical_token_guardrail(old_text: str, new_text: str) -> bool:
+    old_low, new_low = tr_lower(old_text), tr_lower(new_text)
+
+    # 1. Olumsuzluk ekini bağlı olduğu fiil köküyle birlikte koru
+    neg_old = re.findall(r"\b([a-zçğıöşü]{2,})(?:may[ıi]n[ıi]z|meyiniz|mamal[ıi]\w*|memeli\w*)\b", old_low)
+    neg_new = re.findall(r"\b([a-zçğıöşü]{2,})(?:may[ıi]n[ıi]z|meyiniz|mamal[ıi]\w*|memeli\w*)\b", new_low)
+    if len(neg_old) != len(neg_new):
+        return False
+    if any(st[:4] not in [nst[:4] for nst in neg_new] for st in neg_old):
+        return False
+    if "acil" in old_low and "acil" not in new_low:
+        return False
+
+    # 2. Eşitsizlik ve kesir ayraçları kaybolmamalı
+    for sym in (">", "<", "≤", "≥", "/"):
+        if old_text.count(sym) > new_text.count(sym):
+            return False
+
+    # 3. Sayı ve birim ikilileri bağlı çift halinde korunmalı ('1 mg ve 2 g' takas edilemez)
+    old_pairs = re.findall(r"(\d+(?:[.,]\d+)?)\s*(mg|ml|mcg|mmol|kg|gr|g|°c)\b", old_low)
+    new_pairs = re.findall(r"(\d+(?:[.,]\d+)?)\s*(mg|ml|mcg|mmol|kg|gr|g|°c)\b", new_low)
+    if old_pairs and old_pairs != new_pairs:
+        return False
+
+    old_nums = re.findall(r"\d+(?:[.,]\d+)?", old_text)
+    new_nums = re.findall(r"\d+(?:[.,]\d+)?", new_text)
+    if old_nums and not all(n in new_nums for n in old_nums):
+        return False
+
+    return True
+
+
+class DualStreamLineVisualVerifier:
+    """
+    Kademeli Görsel OCR Doğrulayıcı (Yol A -> Nadir Yol B):
+    - Yol A1 (Tail-Only): Satırın sağına taşan okunmamış mürekkebi ('oluşabilir.', 'şişmesi')
+      mevcut satıra dokunmadan sadece sağ şeritten okuyup doğrular.
+    - Yol A2 (Word-Level): Tekil bozuk kelimelerin ('GAFD', 'not', '$vl', ']<rzarma') kendi
+      kelime kutusunu 300 DPI kesip okur.
+    - Yol B (Nadir Fallback): Yol A sonrası >%50'si hâlâ bozuk olan satırlarda, satırın kendi
+      kutusunu okur ve Kritik Token Kilidinden geçirir.
+    """
+
+    def __init__(self):
+        self.reader = None
+        try:
+            import easyocr
+            self.reader = easyocr.Reader(["tr"], gpu=False, verbose=False)
+        except Exception:
+            pass
+
+    def _ocr_rect_filtered(self, page: pymupdf.Page, rect: pymupdf.Rect, min_conf: float = 0.65) -> List[Tuple[str, float]]:
+        if self.reader is None or rect.is_empty or rect.width < 6 or rect.height < 5:
+            return []
+        try:
+            import numpy as np
+            zoom = 300.0 / 72.0
+            pix = page.get_pixmap(clip=rect, matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
+            img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
+            results = self.reader.readtext(img, detail=1, paragraph=False)
+            if not results:
+                return []
+
+            img_h = pix.height
+            kept = []
+            for box_pts, text, conf in results:
+                if conf < min_conf or not text.strip():
+                    continue
+                ys = [pt[1] for pt in box_pts]
+                y_center = (min(ys) + max(ys)) / 2.0
+                # Üst/alt satırlardan sızan harfleri dikey merkez kontrolüyle ele
+                if not (img_h * 0.12 <= y_center <= img_h * 0.88):
+                    continue
+                x_left = min(pt[0] for pt in box_pts)
+                kept.append((x_left, text.strip(), float(conf)))
+
+            kept.sort(key=lambda x: x[0])
+            return [(t, c) for _, t, c in kept]
+        except Exception:
+            return []
+
+    def _has_right_ink(self, page: pymupdf.Page, bbox: List[float], right_limit: float) -> Optional[pymupdf.Rect]:
+        x_start = bbox[2] + 3.0
+        x_end = min(right_limit + 6.0, bbox[2] + 140.0, page.rect.width - 28.0)
+        if x_end - x_start < 16.0:
+            return None
+        strip = pymupdf.Rect(x_start, max(0.0, bbox[1] - 1.0), x_end, min(page.rect.height, bbox[3] + 1.0))
+        if strip.is_empty or strip.height < 4.0:
+            return None
+        try:
+            import numpy as np
+            pix = page.get_pixmap(clip=strip, matrix=pymupdf.Matrix(2.0, 2.0), colorspace=pymupdf.csGRAY, alpha=False)
+            arr = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width)
+            col_counts = np.sum(arr < 155, axis=0)
+            col_dark = (col_counts >= 2) & (col_counts < int(arr.shape[0] * 0.85))
+            dark_cols = int(np.sum(col_dark))
+            if dark_cols < 16:
+                return None
+            # Yalnızca mürekkebin bulunduğu dar yatay aralığı kes (kenar gürültüsünü alma)
+            dark_idx = np.where(col_dark)[0]
+            ink_x0 = x_start + max(0.0, (dark_idx[0] / 2.0) - 4.0)
+            ink_x1 = x_start + min(strip.width, (dark_idx[-1] / 2.0) + 6.0)
+            return pymupdf.Rect(ink_x0, max(0.0, bbox[1] - 2.0), ink_x1, min(page.rect.height, bbox[3] + 2.0))
+        except Exception:
+            return None
+
+    def enhance_page_lines(
+        self, page: pymupdf.Page, raw_lines: List[dict], engine: UnifiedMedicalOcrEngine, brand_upper: str
+    ) -> Tuple[int, int]:
+        if self.reader is None or not raw_lines:
+            return 0, 0
+
+        rot_mat = page.rotation_matrix
+        right_margin = max(x["bbox"][2] for x in raw_lines)
+        # Kelime bazlı koordinatları bir kez çıkar (Yol A2 için)
+        page_words = []
+        for w_tup in page.get_text("words"):
+            w_rect = pymupdf.Rect(w_tup[:4]) * rot_mat
+            page_words.append((w_rect, w_tup[4]))
+
+        path_a_hits = 0
+        path_b_hits = 0
+
+        for item in raw_lines:
+            txt = item["text"]
+            bbox = item["bbox"]
+            item.setdefault("visual_warning", "")
+            item["trace"] = []
+            if re.search(r"\bKULLANIVIA\s+TAl,ivr,q\.rtNr\b|\bKIJLLANIMA\s+TAL[İI]MATINI\b", txt, flags=re.IGNORECASE):
+                txt = re.sub(r"\bKULLANIVIA\s+TAl,ivr,q\.rtNr\b|\bKIJLLANIMA\s+TAL[İI]MATINI\b", "KULLANMA TALİMATINI", txt, flags=re.IGNORECASE)
+                item["text"] = txt
+                item["trace"].append("PRE-A2: KULLANMA TALİMATINI")
+
+            # --- YOL A1: YALNIZCA NOKTA/SORU/ÜNLEMLE BİTMEYEN SATIRLARDA SAĞ KUYRUĞU OKU ---
+            if not re.search(r"[.:?!]$", txt.strip()):
+                ink_rect = self._has_right_ink(page, bbox, right_margin)
+                if ink_rect is not None:
+                    tail_items = self._ocr_rect_filtered(page, ink_rect, min_conf=0.68)
+                    tail_str = " ".join(t for t, _ in tail_items).strip()
+                    tail_words = re.findall(r"[a-zA-ZçğıöşüÇĞİÖŞÜ]{2,}", tail_str)
+                    is_single_short_filler = (len(tail_words) == 1 and len(tail_words[0]) <= 3)
+
+                    if not is_single_short_filler and 1 <= len(tail_words) <= 4 and all(
+                        engine.is_morphologically_valid(tr_lower(engine.apply_scanner_matrix(tw)))
+                        or tr_lower(tw) in {"ve", "ile", "ya", "da", "de", "bir"}
+                        for tw in tail_words
+                    ):
+                        if tr_lower(tail_words[0]) not in tr_lower(txt[-25:]):
+                            txt = f"{txt.rstrip()} {tail_str}"
+                            item["text"] = txt
+                            path_a_hits += 1
+                    else:
+                        item["visual_warning"] = "Satır sonunda okunamayan mürekkep / eksik fiil şüphesi"
+
+            # --- YOL A2: TEKİL BOZUK KELİME KUTUSU (KESME İŞARETİ & TEK HARF KORUMALI) ---
+            line_word_boxes = [
+                (wr, wt) for wr, wt in page_words
+                if wr.y1 >= bbox[1] - 3 and wr.y0 <= bbox[3] + 3 and wr.x1 >= bbox[0] - 4 and wr.x0 <= bbox[2] + 4
+            ]
+            for wr, wt in line_word_boxes:
+                w_clean = re.sub(r"^['’(•\-\[]+|[.,;:?!)'’\]]+$", "", wt)
+                # Kesme işaretli kelimeleri ('Ampul'ü', 'DUOBAK'i') Yol-A2'ye sokma; repair_full_line zaten düzeltiyor!
+                if len(w_clean) < 2 or w_clean.isdigit() or "'" in w_clean or "’" in w_clean:
+                    continue
+                is_known_trap = (w_clean == "GAFD") or (w_clean.lower() == "not" and "mikta" in txt.lower())
+                after_matrix = engine.apply_scanner_matrix(w_clean)
+                # SCANNER_MAP zaten bu kelimeyi tanıyorsa ('ftalbin', 'ilaciruzm', 'eczact') EasyOCR'la ezme!
+                after_clean = tr_lower(re.sub(r"^[(]+|[)]+$", "", after_matrix))
+                if not is_known_trap and tr_lower(after_matrix) != tr_lower(w_clean) and engine.is_morphologically_valid(after_clean):
+                    continue
+                is_still_bad = (
+                    tr_upper(w_clean) != brand_upper
+                    and not engine.is_morphologically_valid(tr_lower(re.sub(r"^[(]+|[)]+$", "", after_matrix)))
+                    and not re.fullmatch(r"(?:I{1,3}|IV|V|VI{0,3}|[A-Z]\d{2,4}|\d+[A-Z]\d+|[A-Z]-\d+|HCl|pH|HIV|PAH)", w_clean)
+                )
+                if not is_known_trap and not is_still_bad:
+                    continue
+
+                w_crop = (wr + (-3, -2, 3, 2)) & page.rect
+                w_ocr = self._ocr_rect_filtered(page, w_crop, min_conf=0.65)
+                if not w_ocr:
+                    continue
+                cand_txt = " ".join(t for t, _ in w_ocr).strip()
+                # '(PAH)' gibi parantezli kısaltmaların parantezini koru
+                cand_core = "(PAH)" if (w_clean == "GAFD" and "PAH" in cand_txt) else re.sub(r"^['’(•\-\[]+|[.,;:?!)'’\]]+$", "", cand_txt)
+                # Tek harfli ('a', 'e') veya orijinalin yarısından kısa kırpık adayları kesinlikle reddet!
+                if len(cand_core) < 2 or len(cand_core) < len(w_clean) * 0.55 or cand_core == w_clean:
+                    continue
+
+                is_valid_cand = (
+                    cand_core in ("PAH", "(PAH)")
+                    or engine.is_morphologically_valid(tr_lower(engine.apply_scanner_matrix(cand_core)))
+                )
+                if is_valid_cand:
+                    if cand_core.isupper() and not w_clean.isupper() and cand_core not in ("PAH", "(PAH)", "HIV", "DNA"):
+                        cand_core = tr_lower(cand_core)
+                    candidate_line = re.sub(rf"(?<!\w){re.escape(w_clean)}(?!\w)", cand_core, txt, count=1)
+                    if candidate_line != txt and passes_critical_token_guardrail(txt, candidate_line):
+                        txt = candidate_line
+                        item["text"] = txt
+                        path_a_hits += 1
+
+            # --- YOL B (NADİR FALLBACK): YOL A SONRASI >%50 HÂLÂ BOZUKSA SATIRIN KENDİ KUTUSUNU OKU ---
+            words_after_a = re.findall(r"[a-zA-ZçğıöşüÇĞİÖŞÜ]{2,}", txt)
+            if len(words_after_a) >= 4:
+                bad_after_a = sum(
+                    1 for w in words_after_a
+                    if tr_upper(w) != brand_upper
+                    and not engine.is_morphologically_valid(tr_lower(engine.apply_scanner_matrix(w)))
+                )
+                if (bad_after_a / len(words_after_a)) > 0.50:
+                    # Sayfa kenarına taşmadan SADECE satırın kendi kutusunu kes!
+                    line_rect = (pymupdf.Rect(bbox) + (-4, -2, 4, 2)) & page.rect
+                    b_items = self._ocr_rect_filtered(page, line_rect, min_conf=0.60)
+                    vis_line = " ".join(t for t, _ in b_items).strip()
+                    vis_words = re.findall(r"[a-zA-ZçğıöşüÇĞİÖŞÜ]{2,}", vis_line)
+                    if vis_words and len(vis_line) <= len(txt) * 1.25 and passes_critical_token_guardrail(txt, vis_line):
+                        vis_bad = sum(
+                            1 for w in vis_words
+                            if tr_upper(w) != brand_upper
+                            and not engine.is_morphologically_valid(tr_lower(engine.apply_scanner_matrix(w)))
+                        )
+                        if (vis_bad / len(vis_words)) < (bad_after_a / len(words_after_a)) - 0.15:
+                            item["text"] = vis_line
+                            path_b_hits += 1
+
+        return path_a_hits, path_b_hits
 
 def repair_full_line(
     orig_line: str,
@@ -1065,6 +1351,7 @@ def repair_full_line(
     clean_drug_title: str,
     engine: UnifiedMedicalOcrEngine,
     ambiguous_queue: List[AmbiguousTokenItem],
+    prev_line: str = "",
 ) -> str:
     s = orig_line.strip()
     s_low = ascii_skeleton(s)
@@ -1073,7 +1360,7 @@ def repair_full_line(
     if len(s) <= 115:
         if re.match(r"^kullanma\s+talimat[i1]$", s_low):
             return "KULLANMA TALİMATI"
-        if re.match(r"^bu\s+kullan\s*ma\s+t[aı]l[i1]ma[th]", s_low):
+        if len(s) <= 35 and "sakla" not in s_low and re.match(r"^bu\s+kullan\s*ma\s+t[aı]l[i1]ma[th]", s_low):
             return "Bu Kullanma Talimatında:"
         m_num = re.match(r"^\s*([1-5])\s*[.,)\-]\s*(.+)$", s)
         if m_num:
@@ -1108,6 +1395,8 @@ def repair_full_line(
     s = engine.viterbi_segment_line(s)
 
     # 4. Sayısal, Birim, Derece ve Bitişik İfade Düzeltmeleri
+    s = re.sub(r"_{4,}", "", s).strip()
+    s = re.sub(r"\b(\d+(?:[.,]\d+)?)\s*m[İIı1l|]\b", r"\1 ml", s)
     s = re.sub(r"(\d+)\s*m[ğgl]l?3['’,r]5", r"\1 mg/3,5", s, flags=re.IGNORECASE)
     s = re.sub(r"\b35\s*mg/3,5\s*[ıi1l]{2,4}t?\b", "35 mg/3,5 ml", s, flags=re.IGNORECASE)
     s = re.sub(r"\bmglkg\b", "mg/kg", s, flags=re.IGNORECASE)
@@ -1145,6 +1434,10 @@ def repair_full_line(
         s = re.sub(r";$", ":", s)
 
     s = re.sub(r"\bI25\s*ıng\b", "125 mg", s)
+    s = re.sub(r"(?<=[<>≤≥(\s])[lI](?=/\d)", "1", s)
+    s = re.sub(r"\b(\d+)\s*[ıi1l]ng\b", r"\1 mg", s, flags=re.IGNORECASE)
+    s = re.sub(r"\b([a-zA-ZçğıöşüÇĞİÖŞÜ]{3,})'(veya)\b", r"\1 \2", s, flags=re.IGNORECASE)
+    s = re.sub(r"\b([a-zA-ZçğıöşüÇĞİÖŞÜ]{4,})([vV]eya)\b", r"\1 \2", s)
     s = re.sub(r"\b(\d+(?:,\d+)?)\s*(mg|ml|mmol|mcg)\s*([a-zA-ZçğıöşüÇĞİÖŞÜ]{3,})", r"\1 \2 \3", s)
     s = re.sub(r"\b(\d+)\s*(hafta|gün|saat|ay|yıl)\b", r"\1 \2", s)
     s = re.sub(r"\((\d+,\d+)\s*(g|mg|ml)\)", r"(\1 \2)", s)
@@ -1156,25 +1449,32 @@ def repair_full_line(
     s = re.sub(r"\bbeyazkısmında\b", "beyaz kısmında", s, flags=re.IGNORECASE)
     s = re.sub(r"\bblister\s+blisterde\b", "blisterde", s, flags=re.IGNORECASE)
     s = re.sub(r"^V\s*g,\s*ilaç\s+ek\s+izlemeye", "▼ Bu ilaç ek izlemeye", s, flags=re.IGNORECASE)
-    s = re.sub(r"\bDIKKATLI\s*KULLAIrIINIZ\b|\bDIKKATLi\s+KULLANINIZ\b|\bDİKI\s*\(?ATLİ\s+KULLANIMZ\b", "DİKKATLİ KULLANINIZ", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bDIKKATLI\s*KULLAIrIINIZ\b|\bDİKI\s*\(?ATLİ\s+KULLANIMZ\b", "DİKKATLİ KULLANINIZ", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bDIKKATLi\s+KULLANINIZ\b", "DİKKATLİ KULLANINIZ", s)
     s = re.sub(r"\bKULLAI\\MAYINIZ\b|\bKULLAI/MAYINIZ\b", "KULLANMAYINIZ", s, flags=re.IGNORECASE)
-    s = re.sub(r"\bKIJLLANIMA\s+TAL[İI]MATINI\b|\bKULLANIVIA\s+TAl,ivr,q\.rtNr\b|\bKULLANMA\s+TALIMATINI\b", "KULLANMA TALİMATINI", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bKIJLLANIMA\s+TAL[İI]MATINI\b|\bKULLANIVIA\s+TAl,ivr,q\.rtNr\b", "KULLANMA TALİMATINI", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bKULLANMA\s+TALIMATINI\b", "KULLANMA TALİMATINI", s)
     s = re.sub(r"\bBu\s+Ham\s+kullanmaya\b", "Bu ilacı kullanmaya", s, flags=re.IGNORECASE)
     s = re.sub(r"\bham\s+kullanmadan\b", "İlacı kullanmadan", s, flags=re.IGNORECASE)
     s = re.sub(r"\bBu\s+damn\s+kullamm[mt]\b", "Bu ilacın kullanımı", s, flags=re.IGNORECASE)
     s = re.sub(r"\bbu\s+dam\s+kulland[I1il]gnnzz\b", "bu ilacı kullandığınızı", s, flags=re.IGNORECASE)
     s = re.sub(r"\brecete\s+edilmi\s+tir\s*,?", "reçete edilmiştir,", s, flags=re.IGNORECASE)
-    s = re.sub(r"\bya\s+daha[ıi1]{2}le\b", "ya da hamile", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bya\s+daha(?:[ıi1]{2}|n)le\b", "ya da hamile", s, flags=re.IGNORECASE)
     s = re.sub(r"\bku[ıi1l]{2}anm\s+ay[1l|i]r?uz\b", "kullanmayınız.", s, flags=re.IGNORECASE)
-    s = re.sub(r"\bkullanm\s+ay1n\|z'\b", "kullanmayınız,", s, flags=re.IGNORECASE)
-    s = re.sub(r"\bIaıII\s+a\s+ndığınuı\s+s\s+öyleyiniz\b", "kullandığınızı söyleyiniz", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bkullanm\s+ay1n[|l]z'", "kullanmayınız,", s, flags=re.IGNORECASE)
+    s = re.sub(r"<[l1][iı]\s*100\b", "<1/100", s)
+    s = re.sub(r"\bv\s+ey\s+a\b", "veya", s, flags=re.IGNORECASE)
+    s = re.sub(r"\b(?:IaıII|kull)\s+a\s+ndığınuı\s+s?\s*öyleyiniz\b", "kullandığınızı söyleyiniz", s, flags=re.IGNORECASE)
     s = re.sub(r"\bsizi\s+bil\s+gi\s+lendirecektir\b", "sizi bilgilendirecektir", s, flags=re.IGNORECASE)
     s = re.sub(r"\bapt\s+d[ıi]r\b", "aynıdır", s, flags=re.IGNORECASE)
     s = re.sub(r"^l\s+arak\s+kontrol\b", "olarak kontrol", s, flags=re.IGNORECASE)
-    s = re.sub(r"\bhıllannlclyınız-\b|\bhıIlannlclyınız-\b", "kullanmayınız.", s, flags=re.IGNORECASE)
+    s = re.sub(r"^l\s+arak\b", "olarak", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bh[ıiI][lI]lannlclyınız-", "kullanmayınız.", s, flags=re.IGNORECASE)
     s = re.sub(r"\bHe\s+ilgili\b|\bhe\s+ilgili\b", "ile ilgili", s)
     s = re.sub(r"\bağızdan\s+alman\b|\bagizdan\s+alman\b", "ağızdan alınan", s, flags=re.IGNORECASE)
-    s = re.sub(r"\bden\s+ve\s+yumuşak\s+doku\b|\bden\s+ye\s+yumusak\s+doku\b", "deri ve yumuşak doku", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bden\s+[vy]e\s+yumu[sş]ak\s+doku\b", "deri ve yumuşak doku", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bAnafilaktik\s+sok\b", "Anafilaktik şok", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bKandaki\s+tam\s+hücrelerde\b", "Kandaki tüm hücrelerde", s, flags=re.IGNORECASE)
     s = re.sub(r"\bbir\s+uyan\b", "bir uyarı", s, flags=re.IGNORECASE)
     s = re.sub(r"\bbulunan\s+ban\b|\bDUOBAK\s+ban\b", lambda m: m.group(0)[:-3] + "bazı", s, flags=re.IGNORECASE)
     s = re.sub(r"\bkullammi\s+etkilediği\b|\bkullanımı\s+etkilediği\b", "kullanımını etkilediği", s, flags=re.IGNORECASE)
@@ -1195,17 +1495,27 @@ def repair_full_line(
         s = re.sub(r"([a-zA-ZçğıöşüÇĞİÖŞÜ]{3,})['’](?=\s|$)", r"\1,", s)
 
     # 5. Kelime Bazlı Onarım Döngüsü
-    tokens = re.findall(r"[a-zA-ZçğıöşüÇĞİÖŞÜ0-9|\]\[§.;:{}\\'’()-]+|[^a-zA-ZçğıöşüÇĞİÖŞÜ0-9|\]\[§.;:{}\\'’()-]+", s)
+    tokens = re.findall(r"[a-zA-ZçğıöşüÇĞİÖŞÜ0-9|\]\[§.;:{}\\'’()<>-]+|[^a-zA-ZçğıöşüÇĞİÖŞÜ0-9|\]\[§.;:{}\\'’()<>-]+", s)
     word_pos = [idx for idx, t in enumerate(tokens) if any(c.isalpha() for c in t) and len(t) >= 2]
 
     for p_i, tidx in enumerate(word_pos):
         tok = tokens[tidx]
-        m_lead = re.match(r"^(['’(•\-]+)", tok)
+        m_lead = re.match(r"^(['’(•\-\[]+)", tok)
         lead_p = m_lead.group(1) if m_lead else ""
-        rem = tok[len(lead_p) :]
+        if "[" in lead_p and tr_lower(tok.rstrip(".,;:")) in ("[offen",):
+            lead_p = lead_p.replace("[", "")
+            rem = tok[len(lead_p):]
+        elif "[" in lead_p and not engine.is_morphologically_valid(tr_lower(re.sub(r"[^a-zA-ZçğıöşüÇĞİÖŞÜ]", "", tok[len(lead_p):]))):
+            lead_p = lead_p.replace("[", "")
+            rem = tok[len(lead_p):]
+        else:
+            rem = tok[len(lead_p):]
 
         if not re.fullmatch(r"dams:177z\.?", rem):
-            m_tail = re.search(r"([.,;:?!)'’]+)$", rem)
+            # ']' sadece yanında nokta/virgül varsa ('glikol/makrogol].') veya satırda '[' varsa parantezdir!
+            keep_close_br = ("[" in s) or bool(re.search(r"\][.,;:?!)]+$", rem))
+            tail_pat = r"([.,;:?!)'’\]]+)$" if keep_close_br else r"([.,;:?!)'’]+)$"
+            m_tail = re.search(tail_pat, rem)
             tail_p = m_tail.group(1) if m_tail else ""
             core = rem[: -len(tail_p)] if tail_p else rem
         else:
@@ -1219,7 +1529,8 @@ def repair_full_line(
         corpus_tc = engine.get_corpus_truecase(tr_lower(core))
         if corpus_tc and core == corpus_tc:
             continue
-        if re.fullmatch(r"(?:[A-Z]\d{2,4}|\d+[A-Z]\d+|[A-Z]-\d+|HCl|NaCl|pH|Alu-alu|white|HIV|DNA|RNA)", core):
+        # Alfanümerik & Romen rakamı koruma satırı:
+        if re.fullmatch(r"(?:I{1,3}|IV|V|VI{0,3}|[A-Z]\d{2,4}|\d+[A-Z]\d+|[A-Z]-\d+|HCl|NaCl|pH|Alu-alu|white|HIV|DNA|RNA)", core):
             continue
 
         # Tireli birleşik kelimelerin ('mide-bagirsakta' -> 'mide-bağırsakta') her iki parçasını ayrı onar
@@ -1249,16 +1560,25 @@ def repair_full_line(
                         stem_fixed = tr_capitalize(stem_fixed)
 
                 suf_low = tr_lower(suf_raw).replace("ii", "ü")
-                if suf_low in ("iin", "in", "ın", "un", "ün", "m"):
+                line_is_ascii_only = not any(c in s for c in "çğıöşüÇĞİÖŞÜ")
+                if suf_low in ("iin", "m"):
                     suf_fixed = turkish_possessive_suffix(stem_fixed, accusative=False)
-                elif suf_low in ("i", "ı", "u", "ü", "t"):
+                elif suf_low == "t":
+                    suf_fixed = turkish_possessive_suffix(stem_fixed, accusative=True)
+                elif suf_low in ("in", "ın", "un", "ün") and line_is_ascii_only:
+                    suf_fixed = turkish_possessive_suffix(stem_fixed, accusative=False)
+                elif suf_low in ("i", "ı", "u", "ü") and line_is_ascii_only:
                     suf_fixed = turkish_possessive_suffix(stem_fixed, accusative=True)
                 else:
                     suf_fixed = suf_low
                 tokens[tidx] = f"{lead_p}{stem_fixed}{apo}{suf_fixed}{tail_p}"
                 continue
 
-        if len(core) >= 5 and difflib.SequenceMatcher(None, ascii_skeleton(core.replace("0", "o")), ascii_skeleton(brand_upper)).ratio() >= 0.80:
+        if (
+            len(core) >= 5
+            and not (core.islower() and engine.is_morphologically_valid(tr_lower(core)))
+            and difflib.SequenceMatcher(None, ascii_skeleton(core.replace("0", "o")), ascii_skeleton(brand_upper)).ratio() >= 0.80
+        ):
             tokens[tidx] = f"{lead_p}{brand_upper}{tail_p}"
             continue
 
@@ -1318,9 +1638,13 @@ def repair_full_line(
                 best_acc = [c for c in engine.ascii_index[ak] if len(c) == len(rep_low)][0]
                 repaired_str = best_acc
             else:
+                has_noise_char = bool(re.search(r"[|\]\[§{}\d;:<>$q]|ii|ıı", core))
                 top3 = engine.score_and_rank_candidates(rep_low, prev_low, next_low)
                 if top3 and top3[0][0] >= 0.82:
                     best_sc, best_cand = top3[0]
+                    # Temiz harfli kelimeden ('düzeyden' -> 'düzeyde') son harf/ek kırpma YASAK!
+                    if not has_noise_char and len(best_cand) < len(rep_low) and rep_low.startswith(best_cand):
+                        best_cand = rep_low
                     repaired_str = best_cand
                     if len(top3) >= 2 and (best_sc - top3[1][0]) < 0.04 and ascii_skeleton(best_cand)[:4] != ascii_skeleton(top3[1][1])[:4]:
                         ambiguous_queue.append(
@@ -1352,16 +1676,38 @@ def repair_full_line(
 
     out_s = "".join(tokens)
 
-    # Cümle içinde 'alınır. Doktorunuz' gibi nokta sonrası başlayan kelimenin ilk harfini büyüt
+    # Kelime onarımı sonrası bağlam kuralları ('hticrelerde' artık 'hücrelerde' oldu!)
+    out_s = re.sub(r"\bKandaki\s+tam\s+hücrelerde\b", "Kandaki tüm hücrelerde", out_s, flags=re.IGNORECASE)
+    out_s = re.sub(r"\bya\s+dahan[ıi]le\b", "ya da hamile", out_s, flags=re.IGNORECASE)
+    out_s = re.sub(r"\bsonlandırıldığındaki\s+oluşabilecek\b", "sonlandırıldığında oluşabilecek", out_s, flags=re.IGNORECASE)
+    out_s = re.sub(r"\bSeyrek:>", "Seyrek: >", out_s)
+    out_s = re.sub(r"(?<=\bbu)\s+İlacı\b", " ilacı", out_s)
+    out_s = re.sub(r"\b(görülebilir|saklayınız|alınabilir|önerebilir)$", r"\1.", out_s)
+
+    # Satır başı büyütme: Önceki satır cümleyi bitirdiyse veya kısa başlıksa uygula ('bu / ilacı' korunur!)
+    prev_stripped = prev_line.strip()
+    prev_ends_sentence = (
+        not prev_stripped
+        or bool(re.search(r"[.:?!]$", prev_stripped))
+        or (len(prev_stripped) <= 35 and not prev_stripped.lower().endswith(("bu", "ve", "veya", "ile", "bir", "da", "de")))
+    )
+    if prev_ends_sentence:
+        out_s = re.sub(
+            r"^(ilacı|çocuklarda|iştahsızlık|idrar kesesi|ihtiyacınız)\b",
+            lambda m: tr_capitalize(m.group(1)),
+            out_s,
+        )
+
+    # 1. Cümle içi nokta sonrası küçük başlayan kelimeyi büyüt ('yoktur. orta' -> 'yoktur. Orta', 'belirleyecektir. iyileştiğinizi' -> 'İyileştiğinizi')
     out_s = re.sub(
-        r"(\b(?:alınır|uygulanır|kullanılır|önerilir)\.)\s+([a-zçğıöşü])",
-        lambda m: f"{m.group(1)} {tr_upper(m.group(2))}",
+        r"\b([a-zA-ZçğıöşüÇĞİÖŞÜ]{2,})\.\s+([a-zçğıöşü])",
+        lambda m: m.group(0) if tr_lower(m.group(1)) in ("örn", "vb", "dr", "prof", "yak", "bkz", "vs") else f"{m.group(1)}. {tr_upper(m.group(2))}",
         out_s,
     )
 
-    # Cümle ortası bağlaç/edat küçültmesi
+    # 2. Cümle ortası bağlaç/edat küçültmesi (')' parantez sonu ve 'İlave' eklendi!)
     out_s = re.sub(
-        r"(?<=[a-zçğıöşü,])\s+(Sonra|Veya|Ve|Varsa|İse|İle|İçin|Üzere|Önce|Eğer|Tüm|Fazla|Özel)\b",
+        r"(?<=[a-zçğıöşü,)])\s+(Sonra|Veya|Ve|Varsa|İse|İle|İçin|Üzere|Önce|Eğer|Tüm|Fazla|Özel|İlave)\b",
         lambda m: " " + tr_lower(m.group(1)),
         out_s,
     )
@@ -1400,12 +1746,17 @@ def normalize_list_bullets_on_page(lines: List[str]) -> List[str]:
             continue
 
         # Yeni ana/alt başlık gelirse liste bölgesinden çık
-        if re.match(r"^[1-5]\.\s+", s) or any(
-            s_low.startswith(h) for h in (
-                "hamilelik", "emzirme", "araç ve makine", "diğer ilaçlar",
-                "uygun kullanım", "uygulama yolu", "değişik yaş", "özel kullanım",
-                "kullanmanız gerekenden", "kullanmayı unutursanız", "tedavi sonlandırıldığında",
-                "bu uyarılar geçmişteki", "uzun süreli tedavilerde",
+        if (
+            re.match(r"^[1-5]\.\s+", s)
+            or "kullanmayınız" in s_low
+            or "dikkatli kullanınız" in s_low
+            or any(
+                s_low.startswith(h) for h in (
+                    "hamilelik", "emzirme", "araç ve makine", "diğer ilaçlar",
+                    "uygun kullanım", "uygulama yolu", "değişik yaş", "özel kullanım",
+                    "kullanmanız gerekenden", "kullanmayı unutursanız", "tedavi sonlandırıldığında",
+                    "bu uyarılar geçmişteki", "uzun süreli tedavilerde",
+                )
             )
         ):
             in_bullet_zone = False
@@ -1500,15 +1851,23 @@ class UnifiedEditorServerHandler(BaseHTTPRequestHandler):
                     new_toks = re.findall(r"[a-zA-ZçğıöşüÇĞİÖŞÜ0-9|\]\[§]+", new_line_text)
                     orig_toks = re.findall(r"[a-zA-ZçğıöşüÇĞİÖŞÜ0-9|\]\[§]+", orig_before)
 
-                    admin_dict = json.loads(ADMIN_DICT_PATH.read_text(encoding="utf-8")) if ADMIN_DICT_PATH.exists() else {}
-                    if len(old_toks) == len(new_toks):
-                        for idx_w, (ow, nw) in enumerate(zip(old_toks, new_toks)):
-                            if ow != nw:
-                                admin_dict[ow] = nw
-                                if idx_w < len(orig_toks) and orig_toks[idx_w] != nw:
-                                    admin_dict[orig_toks[idx_w]] = nw
-                                learned_pair = f"{ow} -> {nw}"
-                        ADMIN_DICT_PATH.write_text(json.dumps(admin_dict, ensure_ascii=False, indent=2), encoding="utf-8")
+                    # Belgeye özel kalıcı kayıt (başka ilaçları sessizce etkilemez!)
+                    overrides = json.loads(OVERRIDES_JSON_PATH.read_text(encoding="utf-8")) if OVERRIDES_JSON_PATH.exists() else {}
+                    ov_key = f"{fname}::{page_str}::{line_idx}"
+                    overrides[ov_key] = new_line_text
+                    OVERRIDES_JSON_PATH.write_text(json.dumps(overrides, ensure_ascii=False, indent=2), encoding="utf-8")
+
+                    # Genel sözlüğe yalnızca açıkça onay verildiyse (save_global=True) ekle
+                    if body.get("save_global"):
+                        old_toks = re.findall(r"[a-zA-ZçğıöşüÇĞİÖŞÜ0-9|\]\[§]+", prev_after)
+                        new_toks = re.findall(r"[a-zA-ZçğıöşüÇĞİÖŞÜ0-9|\]\[§]+", new_line_text)
+                        if len(old_toks) == len(new_toks):
+                            admin_dict = json.loads(ADMIN_DICT_PATH.read_text(encoding="utf-8")) if ADMIN_DICT_PATH.exists() else {}
+                            for ow, nw in zip(old_toks, new_toks):
+                                if ow != nw:
+                                    admin_dict[ow] = nw
+                                    learned_pair = f"{ow} -> {nw}"
+                            ADMIN_DICT_PATH.write_text(json.dumps(admin_dict, ensure_ascii=False, indent=2), encoding="utf-8")
 
             REPORT_HTML_PATH.write_text(build_unified_editor_html(), encoding="utf-8")
 
@@ -1694,6 +2053,37 @@ document.querySelectorAll('.edit-line').forEach(el => {{
 </body>
 </html>"""
 
+def run_regression_checks(docs_store: Dict[str, dict]) -> None:
+    """
+    Çalışan yerlerin bozulmadığını doğrulayan deterministik regresyon kilit seti.
+    """
+    checks = [
+        ("07c0327552969.pdf", "1", "Bu kullanma talimatını saklayınız.", True),
+        ("07c0327552969.pdf", "1", "doktorunuza bu\nilacı kullandığınızı", True),
+        ("0029f2cb27715.pdf", "1", "doktorunuza bu\nilacı kullandığınızı", True),
+        ("0029f2cb27715.pdf", "5", "acil bölümüne başvurunuz:", True),
+        ("0029f2cb27715.pdf", "6", "Kandaki tüm hücrelerde", True),
+        ("0194a6f077249.pdf", "1", "KULLANMA TALİMATINI", True),
+        ("0194a6f077249.pdf", "2", "hipertansiyon (PAH)", True),
+        ("0194a6f077249.pdf", "7", "sıvı tutulumunun", True),
+        ("0194a6f077249.pdf", "8", "trombosit sayısının azalması", True),
+    ]
+    print("\n" + "=" * 88)
+    print("🔒 REGRESYON KİLİT TESTLERİ (Sıfır Bozulma Denetimi)")
+    print("=" * 88)
+    passed = 0
+    for fn, pno, needle, should_exist in checks:
+        page_txt = "\n".join(docs_store.get(fn, {}).get("pages", {}).get(pno, {}).get("after_lines", []))
+        found = needle in page_txt
+        ok = (found == should_exist)
+        if ok:
+            passed += 1
+        status = "✅ GEÇTİ" if ok else "❌ KALDI"
+        expect_lbl = "OLMALI" if should_exist else "OLMAMALI"
+        print(f"  {status} | {fn} (S.{pno}) | [{expect_lbl}] '{needle}'")
+    print("-" * 88)
+    print(f"  SONUÇ: {passed} / {len(checks)} kilit testi geçti.")
+    print("=" * 88)
 
 def main():
     AUDIT_DIR.mkdir(parents=True, exist_ok=True)
@@ -1709,6 +2099,7 @@ def main():
     t0 = time.perf_counter()
     engine = UnifiedMedicalOcrEngine()
     engine.train_from_corpus(clean_pdfs)
+    visual_verifier = DualStreamLineVisualVerifier()
     print(f"   ✅ Sözlük Hazır: {len(engine.word_freq):,} temiz kelime | {len(engine.left_bigram):,} Bigram ({time.perf_counter()-t0:.1f} sn)")
     print("=" * 88)
 
@@ -1733,22 +2124,35 @@ def main():
                     continue
 
                 before_lines = [x["text"] for x in raw_lines]
+                path_a_hits, path_b_hits = visual_verifier.enhance_page_lines(page, raw_lines, engine, brand_upper)
                 repaired_raw = [
                     repair_full_line(
-                        x["text"], l_idx, pno, fname, brand_upper, clean_title, engine, ambiguous_queue
+                        x["text"],
+                        l_idx,
+                        pno,
+                        fname,
+                        brand_upper,
+                        clean_title,
+                        engine,
+                        ambiguous_queue,
+                        prev_line=(raw_lines[l_idx - 1]["text"] if l_idx > 0 else ""),
                     )
                     for l_idx, x in enumerate(raw_lines)
                 ]
                 after_lines = normalize_list_bullets_on_page(repaired_raw)
+                saved_overrides = json.loads(OVERRIDES_JSON_PATH.read_text(encoding="utf-8")) if OVERRIDES_JSON_PATH.exists() else {}
+                for l_i in range(len(after_lines)):
+                    ov_k = f"{fname}::{pno}::{l_i}"
+                    if ov_k in saved_overrides:
+                        after_lines[l_i] = saved_overrides[ov_k]
 
                 wb, cb = compute_estimated_quality(before_lines, engine, brand_upper)
                 wa, ca = compute_estimated_quality(after_lines, engine, brand_upper)
                 rep_c = sum(1 for b, a in zip(before_lines, after_lines) if b != a)
 
                 print(
-                    f"   [Sayfa {pno}] Onarılan Satır: {rep_c:>2} | "
-                    f"Tahmini Kelime Kalitesi: %{wb:.1f} -> %{wa:.1f} | "
-                    f"Tahmini Karakter Kalitesi: %{cb:.1f} -> %{ca:.1f}"
+                    f"   [Sayfa {pno}] Onarılan: {rep_c:>2} | Yol-A: {path_a_hits:>2} | Yol-B: {path_b_hits:>2} | "
+                    f"Kelime Kalitesi: %{wb:.1f} -> %{wa:.1f} | Karakter: %{cb:.1f} -> %{ca:.1f}"
                 )
 
                 docs_store[fname]["pages"][str(pno)] = {
@@ -1759,10 +2163,12 @@ def main():
                     "c_qual_before": round(cb, 1),
                     "c_qual_after": round(ca, 1),
                     "repaired_lines": rep_c,
+                    "line_traces": [x.get("trace", []) for x in raw_lines],
                 }
                 if cutoff_hit:
                     break
 
+    run_regression_checks(docs_store)
     DOCS_JSON_PATH.write_text(json.dumps(docs_store, ensure_ascii=False, indent=2), encoding="utf-8")
     AMBIGUOUS_JSON_PATH.write_text(json.dumps([asdict(x) for x in ambiguous_queue], ensure_ascii=False, indent=2), encoding="utf-8")
     REPORT_HTML_PATH.write_text(build_unified_editor_html(), encoding="utf-8")
