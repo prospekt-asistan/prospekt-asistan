@@ -81,8 +81,16 @@ CRITICAL_CONTRAST_PAIRS = {
     frozenset(("yuksek", "dusuk")),
     frozenset(("sabah", "aksam")),
     frozenset(("var", "yok")),
+    frozenset(("maddi", "madde")),
+    frozenset(("suyunu", "suyuna")),
+    frozenset(("doktorumuz", "doktorunuz")),
+    frozenset(("ilacimizin", "ilacinizin")),
+    frozenset(("yasim", "yasin")),
 }
 
+def count_words(lines_or_text) -> int:
+    txt = "\n".join(lines_or_text) if isinstance(lines_or_text, list) else str(lines_or_text)
+    return len(re.findall(r"[A-Za-zÇĞİÖŞÜçğıöşü0-9]+", txt))
 
 def skel(s: str) -> str:
     s = (
@@ -162,7 +170,10 @@ def filter_and_cutoff_lines(raw_text: str) -> Tuple[List[str], bool]:
             cutoff_hit = True
             break
 
-        if re.search(r"yan\s+etkilerin\s+raporlanmas|tufam|titck\.gov\.tr", norm_l):
+        if re.search(
+            r"yan\s+etkileri\w*\s+raporlanmas|tufam|tit[ce]k\.gov\.tr|0\s*800\s*314\s*00\s*08|farmakovijilans",
+            norm_l,
+        ):
             in_tufam = True
             tufam_skipped = 0
             continue
@@ -297,9 +308,6 @@ def align_page_witness(
         if tag == "equal":
             continue
 
-        if cutoff_hit and tag == "insert" and i1 >= len(v_items):
-            continue
-
         target_li = v_items[min(i1, len(v_items) - 1)][0] if i1 < len(v_items) else v_items[-1][0]
         if tag == "insert" and i1 > 0:
             target_li = v_items[i1 - 1][0]
@@ -310,8 +318,11 @@ def align_page_witness(
         w_seg_sk = w_sk[j1:j2]
 
         if len(v_seg_sk) > 35 or len(w_seg_sk) > 35:
-            add_warn(target_li, "🟡 Büyük blok farkı (tablo/yoğun bölge) — PDF'ten kontrol et")
-            yellow_cnt += 1
+            add_warn(
+                target_li,
+                f"🔴 KAYIP/FAZLA BLOK | VLM: {len(v_seg_sk)} kel. ↔ PP-OCRv6: {len(w_seg_sk)} kel. — PDF'ten kontrol et",
+            )
+            red_cnt += 1
             continue
 
         v_txt = " ".join(v_seg_raw) or "∅"
@@ -493,10 +504,10 @@ def run_vlm_on_image(model, processor, img: Image.Image, use_bf16: bool, prompt:
 
     with torch.inference_mode():
         if use_bf16:
-            out_ids = model.generate(**inputs, max_new_tokens=1600, do_sample=False)
+            out_ids = model.generate(**inputs, max_new_tokens=2048, do_sample=False)
         else:
             with torch.amp.autocast("cuda", dtype=torch.float16):
-                out_ids = model.generate(**inputs, max_new_tokens=1600, do_sample=False)
+                out_ids = model.generate(**inputs, max_new_tokens=2048, do_sample=False)
 
     gen_ids = [o[len(i):] for i, o in zip(inputs.input_ids, out_ids)]
     text = processor.batch_decode(gen_ids, skip_special_tokens=True)[0].strip()
@@ -515,39 +526,41 @@ def run_vlm_page_smart(
     use_bf16: bool,
     engine: core.UnifiedMedicalOcrEngine,
     brand_upper: str,
-) -> Tuple[List[str], bool, int]:
+) -> Tuple[List[str], bool, int, int]:
     """Önce 0° okur; sadece döngü veya < %55 Türkçe skor çıkarsa 180°/90°/270° döndürüp düzeltir."""
     pix = page.get_pixmap(matrix=pymupdf.Matrix(2.0, 2.0), alpha=False)
     base_img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
 
     qwen_raw = run_vlm_on_image(model, processor, base_img, use_bf16)
+    raw_wc0 = count_words(RE_MD_IMG.sub("", qwen_raw))
     lines0, cut0 = filter_and_cutoff_lines(qwen_raw)
-    wc0 = len(" ".join(lines0).split())
+    wc0 = count_words(lines0)
     wb0, _ = core.compute_estimated_quality(lines0, engine, brand_upper) if lines0 else (100.0, 100.0)
     loop0 = has_repetition_loop(lines0)
 
     if (not loop0) and (wc0 < 15 or wb0 >= 55.0):
-        return lines0, cut0, 0
+        return lines0, cut0, 0, raw_wc0
 
     print(f"   🔄 Ters/bozuk sayfa şüphesi (skor:%{wb0:.1f}, döngü:{loop0}) -> Yön taranıyor...", flush=True)
-    best = (not loop0, wb0, lines0, cut0, 0)
+    best = (not loop0, wb0, lines0, cut0, 0, raw_wc0)
 
     for deg in (180, 90, 270):
         rot_img = base_img.rotate(deg, expand=True)
         raw_r = run_vlm_on_image(model, processor, rot_img, use_bf16)
+        raw_wcr = count_words(RE_MD_IMG.sub("", raw_r))
         lines_r, cut_r = filter_and_cutoff_lines(raw_r)
         if not lines_r:
             continue
         wb_r, _ = core.compute_estimated_quality(lines_r, engine, brand_upper)
         loop_r = has_repetition_loop(lines_r)
-        cand = (not loop_r, wb_r, lines_r, cut_r, deg)
+        cand = (not loop_r, wb_r, lines_r, cut_r, deg, raw_wcr)
         if (cand[0], cand[1]) > (best[0], best[1]):
             best = cand
         if (not loop_r) and wb_r >= 82.0:
             break
 
     print(f"   ✅ Seçilen açı: {best[4]}° (skor: %{best[1]:.1f})", flush=True)
-    return best[2], best[3], best[4]
+    return best[2], best[3], best[4], best[5]
 
 
 def process_single_page_payload(
@@ -561,7 +574,9 @@ def process_single_page_payload(
     brand_upper: str,
     safe_typos: Dict[str, str],
 ) -> Tuple[Optional[dict], bool, int, int, float]:
-    before_lines, cutoff_hit, rot_deg = run_vlm_page_smart(model, processor, page, use_bf16, engine, brand_upper)
+    before_lines, cutoff_hit, rot_deg, vlm_raw_wc = run_vlm_page_smart(
+        model, processor, page, use_bf16, engine, brand_upper
+    )
     if not before_lines:
         return None, cutoff_hit, 0, 0, 0.0
 
@@ -583,6 +598,23 @@ def process_single_page_payload(
         cutoff_hit=cutoff_hit,
     )
 
+    after_wc = count_words(after_lines)
+    witness_wc = count_words(w_lines)
+    cov_pct = round((after_wc / witness_wc) * 100.0, 1) if witness_wc > 0 else 100.0
+
+    # Sayfa kelime kapsama alarmları (sessiz kesim / eksik sayfa sonu / döngü kilidi)
+    cov_msg = ""
+    if witness_wc >= 25 and (cov_pct < 88.0 or (witness_wc - after_wc) >= 20):
+        cov_msg = f"🔴 KELİME KAYBI | Son: {after_wc} kel. ↔ PP-OCRv6: {witness_wc} kel. (%{cov_pct})"
+    elif witness_wc >= 25 and cov_pct > 122.0 and (after_wc - witness_wc) >= 25:
+        cov_msg = f"🔴 FAZLA METİN | Son: {after_wc} kel. ↔ PP-OCRv6: {witness_wc} kel. (%{cov_pct})"
+    elif (not cutoff_hit) and (vlm_raw_wc - after_wc) >= 25:
+        cov_msg = f"🔴 FİLTRE KAYBI | VLM Ham: {vlm_raw_wc} kel. → Son: {after_wc} kel."
+
+    if cov_msg and page_warnings:
+        page_warnings[-1] = f"{page_warnings[-1]} | {cov_msg}".strip(" |")
+        r_cnt += 1
+
     wb, cb = core.compute_estimated_quality(before_lines, engine, brand_upper)
     wa, ca = core.compute_estimated_quality(after_lines, engine, brand_upper)
     rep_c = sum(1 for b, a in zip(before_lines, after_lines) if b != a)
@@ -593,6 +625,10 @@ def process_single_page_payload(
         "after_lines": after_lines,
         "witness_lines": w_lines,
         "embedded_lines": emb_lines,
+        "vlm_raw_wc": vlm_raw_wc,
+        "after_wc": after_wc,
+        "witness_wc": witness_wc,
+        "coverage_pct": cov_pct,
         "w_qual_before": round(wb, 1),
         "w_qual_after": round(wa, 1),
         "c_qual_before": round(cb, 1),
@@ -602,7 +638,7 @@ def process_single_page_payload(
         "path_b_hits": 0,
         "red_alarm_count": r_cnt,
         "visual_warnings": page_warnings,
-        "line_traces": [[f"VLM+PP-OCRv6 (rot:{rot_deg}°) | 🔴:{r_cnt} 🟡:{y_cnt}"] for _ in after_lines],
+        "line_traces": [[f"VLM+PP-OCRv6 (rot:{rot_deg}° | kel:{vlm_raw_wc}->{after_wc}/{witness_wc})"] for _ in after_lines],
     }
     return payload, cutoff_hit, r_cnt, w_cnt, wa
 
@@ -715,28 +751,37 @@ def main():
 
     # Tek sayfa onarım modu (örn. NEOFLEKS S.2)
     if args.fix_page:
-        fn, pno_s = args.fix_page.split(":", 1)
-        pno = int(pno_s)
-        dp = docs_dir / f"{Path(fn).stem}.json"
-        doc_payload = json.loads(dp.read_text(encoding="utf-8"))
-        display_name = doc_payload["drug_name"]
-        brand_upper = doc_payload.get("brand_upper", "")
-
         model, processor, use_bf16 = load_vlm()
         paddle_ocr = init_paddle_witness()
-        with pymupdf.open(kt_dir / fn) as pdf:
-            p_data, _, r_cnt, w_cnt, wa = process_single_page_payload(
-                pdf[pno - 1], model, processor, use_bf16, paddle_ocr, engine, display_name, brand_upper, safe_typos
-            )
-        if p_data:
-            doc_payload["pages"][str(pno)] = p_data
-            dp.write_text(json.dumps(doc_payload, ensure_ascii=False, indent=2), encoding="utf-8")
-            if fn in index_data:
-                all_w = [w for pi in doc_payload["pages"].values() for w in pi.get("visual_warnings", [])]
-                index_data[fn]["warning_count"] = sum(1 for w in all_w if w)
-                index_data[fn]["red_alarm_count"] = sum(w.count("🔴") for w in all_w)
-                index_path.write_text(json.dumps(index_data, ensure_ascii=False, indent=2), encoding="utf-8")
-            print(f"✅ TEK SAYFA ONARILDI: {display_name} S.{pno} | Skor: %{wa:.1f} | 🔴:{r_cnt} 🟡:{w_cnt}", flush=True)
+        for item in [x.strip() for x in args.fix_page.split(",") if x.strip()]:
+            fn, pno_s = item.split(":", 1)
+            pno = int(pno_s)
+            dp = docs_dir / f"{Path(fn).stem}.json"
+            if not dp.exists() or not (kt_dir / fn).exists():
+                print(f"⚠️ Atlandı (dosya yok): {item}", flush=True)
+                continue
+            doc_payload = json.loads(dp.read_text(encoding="utf-8"))
+            display_name = doc_payload["drug_name"]
+            brand_upper = doc_payload.get("brand_upper", "")
+
+            with pymupdf.open(kt_dir / fn) as pdf:
+                p_data, _, r_cnt, w_cnt, wa = process_single_page_payload(
+                    pdf[pno - 1], model, processor, use_bf16, paddle_ocr, engine, display_name, brand_upper, safe_typos
+                )
+            if p_data:
+                doc_payload["pages"][str(pno)] = p_data
+                dp.write_text(json.dumps(doc_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+                if fn in index_data:
+                    all_w = [w for pi in doc_payload["pages"].values() for w in pi.get("visual_warnings", [])]
+                    index_data[fn]["warning_count"] = sum(1 for w in all_w if w)
+                    index_data[fn]["red_alarm_count"] = sum(w.count("🔴") for w in all_w)
+                print(
+                    f"✅ ONARILDI: {display_name[:30]} S.{pno} | "
+                    f"Kel: {p_data['vlm_raw_wc']}->{p_data['after_wc']} / Şahit:{p_data['witness_wc']} (%{p_data['coverage_pct']}) | "
+                    f"🔴:{r_cnt} 🟡:{w_cnt}",
+                    flush=True,
+                )
+        index_path.write_text(json.dumps(index_data, ensure_ascii=False, indent=2), encoding="utf-8")
         return
 
     non_kt = runner.KUB_IN_KT_FILES | runner.ZOMBIE_LETTER_FILES
