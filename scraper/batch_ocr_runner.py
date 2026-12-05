@@ -652,6 +652,16 @@ def build_single_doc_html(fname: str) -> str:
         warnings = p_info.get("visual_warnings", [""] * len(after_lines))
         traces = p_info.get("line_traces", [[] for _ in after_lines])
         p_reds = p_info.get("red_alarm_count", 0)
+        a_wc = p_info.get("after_wc") or len(re.findall(r"[A-Za-zÇĞİÖŞÜçğıöşü0-9]+", " ".join(after_lines)))
+        w_wc = p_info.get("witness_wc") or (len(re.findall(r"[A-Za-zÇĞİÖŞÜçğıöşü0-9]+", " ".join(witness_lines))) if witness_lines else 0)
+        r_wc = p_info.get("vlm_raw_wc") or a_wc
+        cov = round((a_wc / w_wc) * 100.0, 1) if w_wc > 0 else 100.0
+        cov_bad = (w_wc >= 25 and (cov < 88.0 or cov > 122.0))
+        wc_cls = "red-pill" if cov_bad else "pill"
+        wc_pill = (
+            f'<span class="{wc_cls}">📊 Kelime: Ham {r_wc} &rarr; Son {a_wc} | Şahit {w_wc} (%{cov})</span>'
+            if w_wc else f'<span class="pill">📊 Kelime: {a_wc}</span>'
+        )
 
         edit_divs = []
         for idx, (b_l, a_l) in enumerate(zip(before_lines, after_lines)):
@@ -726,7 +736,7 @@ def build_single_doc_html(fname: str) -> str:
               <b>Sayfa {pno}</b>
               <span class="pill">Kelime: %{wb:.1f} &rarr; %{wa:.1f}</span>
               <span class="pill">Karakter: %{cb:.1f} &rarr; %{ca:.1f}</span>
-              {red_pill}
+              {red_pill} {wc_pill}
               <span style="font-size:12px; color:#94a3b8; margin-left:6px;">Yol-A: {p_info.get('path_a_hits', 0)} | Yol-B: {p_info.get('path_b_hits', 0)}</span>
             </div>
             <a href="{pdf_url}#page={pno}" target="_blank" class="btn-pdf">📄 PDF Sayfa {pno}'i Aç</a>
