@@ -1,0 +1,12 @@
+numpy
+scipy
+scikit-learn
+pandas
+pyyaml
+rapidfuzz
+tabulate
+torch
+sentence-transformers
+FlagEmbedding      # BGE-M3 dense+sparse için
+# anthropic        # Tier 1 soru üretimi için (isteğe bağlı)
+pytest

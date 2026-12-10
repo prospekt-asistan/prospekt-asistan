@@ -77,3 +77,13 @@ node_modules/
 ocr_debug/
 *.zip
 *.pkl
+
+# ===== EMBEDDING =====
+
+__pycache__/
+.env
+embbench/results/*/per_query.jsonl
+embbench/cache/
+.vs/
+
+!embbench/tests/test_core.py
