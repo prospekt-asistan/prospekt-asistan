@@ -1,0 +1,81 @@
+# Benchmark yapılandırması. Yeni model eklemek = models listesine bir blok eklemek.
+run_name: kt_v1
+
+# model x veri versiyonu matrisi: 2. versiyonu (örn. ham OCR) eklersen temizliğin etkisini ölçersin.
+data:
+  - name: clean_v1
+
+
+
+
+
+  #ÇALIŞTIRMADAN ÖNCE BURAYI KENDİ ÇALIŞTIRACAĞANIZ ŞEYE GÖRE GÜNCELLEYİN
+
+    clean_json: C:\Users\Feyza\Desktop\PROSPEKT\prospekt_clean_v1_sample50.json
+    metadata_json: C:\Users\Feyza\Desktop\PROSPEKT\titck_clean_metadata.json
+
+
+
+
+    # subset_drugs: 2000   # tam veri (15k ilaç) yerine etken madde gruplarını bölmeden alt küme
+  # Arkadaşın üretim chunking'ini olduğu gibi kullanmak için (clean_json yerine):
+  # - name: prod_chunks
+  #   chunks_jsonl: cikti_1200/chunks.jsonl
+  #   drugs_jsonl: cikti_1200/drugs.jsonl
+  # - name: raw_ocr
+  #   clean_json: data/prospekt_raw_ocr.json
+  #   metadata_json: data/titck_clean_metadata.json
+
+chunking:
+  max_chars: 1200
+  overlap_lines: 0
+  prefix: false        # true: chunk başına "İlaç: ... | Bölüm: ..." eklenir (ayrı deney olarak çalıştır)
+
+queries:
+  tier0_seed: 42
+  tier0_per_drug_per_section: 1   # Tier 0: şablon sorular (otomatik)
+  tier2_multi: 40                 # Tier 2: "A ile B birlikte kullanılır mı?" (otomatik); 0 = kapalı
+  extra_files:                    # Tier 1 altın set (elle) ve varsa Tier 3 (LLM + onay)
+    - results/queries_gold.jsonl
+    # - results/queries_tier3_reviewed.jsonl
+
+out_dir: results
+cache_dir: cache
+top_k: 10
+
+models:
+  - name: tfidf-char-baseline        # alt sınır: bunu geçemeyen embedding işe yaramaz
+    kind: tfidf
+
+  - name: bge-m3
+    kind: bgem3                      # dense + sparse + hybrid birlikte ölçülür
+    hf_id: BAAI/bge-m3
+    max_seq_length: 512
+    batch_size: 32
+
+  - name: multilingual-e5-large
+    kind: st
+    hf_id: intfloat/multilingual-e5-large
+    query_prefix: "query: "
+    passage_prefix: "passage: "
+    max_seq_length: 512
+    batch_size: 32
+
+  # 8 GB VRAM'e sığar (fp16)
+  - name: qwen3-embedding-0.6b
+    kind: st
+    hf_id: Qwen/Qwen3-Embedding-0.6B
+    query_prefix: "Instruct: Verilen bir hasta sorusuna cevap içeren ilaç kullanma talimatı bölümünü bul\nQuery: "
+    passage_prefix: ""
+    max_seq_length: 512
+    batch_size: 16
+
+  # - name: jina-embeddings-v3
+  #   kind: st
+  #   hf_id: jinaai/jina-embeddings-v3
+  #   trust_remote_code: true
+  #   max_seq_length: 512
+  # - name: gte-multilingual-base
+  #   kind: st
+  #   hf_id: Alibaba-NLP/gte-multilingual-base
+  #   trust_remote_code: true
