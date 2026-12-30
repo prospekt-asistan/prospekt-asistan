@@ -1,0 +1,2 @@
+data,n_drugs,n_chunks,chars_p50,chars_p90,chars_max
+clean_v1,44,577,1056.0,1181.0,1199

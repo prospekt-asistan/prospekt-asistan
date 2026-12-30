@@ -1,0 +1,49 @@
+# Chunking deneyi: AYNI soru seti, farklı chunk boyutu / overlap / prefix. Önce model karşılaştırmasını
+# (bench.yaml) bitir, bunu 1-2 iyi modelle çalıştır. Sonuçta "data" sütunu: clean_v1|c600, clean_v1|c1200_prefix ...
+run_name: kt_chunk_exp
+
+data:
+  - name: clean_v1
+    clean_json: /mnt/user-data/uploads/baf1df3c-prospekt_clean_v1_sample50.json
+    metadata_json: /mnt/user-data/uploads/2de08a76-titck_clean_metadata.json
+    # subset_drugs: 2000   # tam veride mutlaka alt küme kullan; 44 ilaçlık örnek bu deney için fazla kolay
+
+chunking:                      # liste verirsen her varyant ayrı "veri versiyonu" olur
+  - {name: c600,           max_chars: 600,  overlap_lines: 0, prefix: false}
+  - {name: c900,           max_chars: 900,  overlap_lines: 0, prefix: false}
+  - {name: c1200,          max_chars: 1200, overlap_lines: 0, prefix: false}   # üretimdeki mevcut ayar
+  - {name: c1200_overlap1, max_chars: 1200, overlap_lines: 1, prefix: false}   # önceki chunk'ın son satırı tekrar
+  - {name: c1200_prefix,   max_chars: 1200, overlap_lines: 0, prefix: true}    # "İlaç: ... | Bölüm: ..." başlığı
+
+queries:
+  tier0_seed: 42
+  tier0_per_drug_per_section: 1
+  tier2_multi: 40
+  extra_files:
+    - results/queries_gold.jsonl
+
+out_dir: results
+cache_dir: cache
+top_k: 10
+
+models:
+  - name: bge-m3
+    kind: bgem3
+    hf_id: BAAI/bge-m3
+    max_seq_length: 512
+    batch_size: 32
+
+  # BGE-M3 8192 token'a kadar destekler; 512 sınırı uzun chunk'ları kırpıyor mu diye karşılaştırmak için
+  - name: bge-m3-len1024
+    kind: bgem3
+    hf_id: BAAI/bge-m3
+    max_seq_length: 1024
+    batch_size: 16
+
+  - name: multilingual-e5-large
+    kind: st
+    hf_id: intfloat/multilingual-e5-large
+    query_prefix: "query: "
+    passage_prefix: "passage: "
+    max_seq_length: 512
+    batch_size: 32

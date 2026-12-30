@@ -1,0 +1,18 @@
+# Hibrit soru seti (scripts/build_eval_set.py). Açıklama: EVAL_SET.md
+clean_json: data/prospekt_clean_v2_bench.json
+chunking: {max_chars: 1200, overlap_lines: 0, prefix: false}   # bench_v2.yaml ile aynı olmalı
+prompt: prompts/reverse_qa_system.md
+out_dir: results/evalset
+existing_gold: results/queries_gold_v2_bench.jsonl   # bu ilaçlar yeniden seçilmez, soruları tekrar edilmez
+seed: 42
+max_per_ingredient: 2        # aynı etken maddeden en çok kaç ilaç seçilsin
+max_per_drug: 2              # aynı ilaçtan en çok kaç soru (hep farklı kategoriden)
+
+# LLM'in atlayacağı ve kontrolden dönecek sorular için hedeften fazla görev üretilir.
+runs:
+  pilot:
+    golden: {n: 8,  weights: {constraint: 0.30, disambiguation: 0.30, negative: 0.25, colloquial: 0.15}}
+    silver: {n: 12, weights: {factual: 0.25, colloquial: 0.25, constraint: 0.20, disambiguation: 0.15, negative: 0.15}}
+  tam:                       # hedef: ~75 altın + ~400 gümüş
+    golden: {n: 100, weights: {constraint: 0.30, disambiguation: 0.30, negative: 0.25, colloquial: 0.15}}
+    silver: {n: 480, weights: {factual: 0.25, colloquial: 0.25, constraint: 0.20, disambiguation: 0.15, negative: 0.15}}
