@@ -92,11 +92,13 @@ def subset_by_element(drugs: list[Drug], n: int, seed: int = 0, must_include: se
     return out
 
 
-def load_friend_chunks(chunks_jsonl: str | Path, drugs_jsonl: str | Path):
+def load_friend_chunks(chunks_jsonl: str | Path, drugs_jsonl: str | Path, embed_field: str | None = None):
     """Arkadaşın pipeline çıktısını (chunks.jsonl + drugs.jsonl) olduğu gibi corpus yapar:
     böylece üretimdeki chunking'le birebir ölçüm yapılır.
     Beklenen alanlar: chunk -> chunk_id, drug_id, text, section_title ("3. Nasıl kullanılır" gibi);
-    drug -> drug_id, drug_name, active_ingredient."""
+    drug -> drug_id, drug_name, active_ingredient.
+    embed_field: vektöre çevrilecek metnin alan adı (örn. 'embed_text' = önekli metin). Boşsa 'text' kullanılır.
+    Metrik/ilgililik her zaman ham 'text' üzerinden hesaplanır."""
     from .chunking import Chunk
 
     drugs_raw = [json.loads(l) for l in open(drugs_jsonl, encoding="utf-8") if l.strip()]
@@ -110,9 +112,15 @@ def load_friend_chunks(chunks_jsonl: str | Path, drugs_jsonl: str | Path):
             continue
         c = json.loads(l)
         m = re.match(r"\s*(\d)\.", c.get("section_title", ""))
-        sec = SECTION_ORDER[int(m.group(1))] if m and 1 <= int(m.group(1)) <= 5 else "header"
+        if c.get("section_key") in SECTION_ORDER:  # onların chunks.jsonl'inde doğrudan var
+            sec = c["section_key"]
+        else:
+            sec = SECTION_ORDER[int(m.group(1))] if m and 1 <= int(m.group(1)) <= 5 else "header"
         d = el.get(c["drug_id"])
-        chunks.append(Chunk(c["chunk_id"], c["drug_id"], sec, i, c["text"], c["text"],
+        et = c.get(embed_field) if embed_field else None
+        if embed_field and et is None:
+            raise KeyError(f"chunks.jsonl satırında '{embed_field}' alanı yok (chunk_id={c['chunk_id']})")
+        chunks.append(Chunk(c["chunk_id"], c["drug_id"], sec, i, c["text"], et or c["text"],
                             d.element if d else "", d.drug_name if d else ""))
         if d is not None:
             d.sections.setdefault(sec, "")

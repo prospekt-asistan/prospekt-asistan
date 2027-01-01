@@ -1,0 +1,92 @@
+# 1.005 ilaçlık yeni veri (bench.yaml eski 44 ilaçlık sürümdür). Yeni model eklemek = models listesine bir blok eklemek.
+run_name: kt_v2_bench
+
+# model x veri versiyonu matrisi: 2. versiyonu (örn. ham OCR) eklersen temizliğin etkisini ölçersin.
+data:
+  - name: clean_v2_bench
+    clean_json: data/prospekt_clean_v2_bench.json
+    # subset_drugs: 2000   # tam veri (15k ilaç) yerine etken madde gruplarını bölmeden alt küme
+  # Arkadaşın üretim chunking'ini olduğu gibi kullanmak için (clean_json yerine):
+  # - name: prod_chunks
+  #   chunks_jsonl: cikti_1200/chunks.jsonl
+  #   drugs_jsonl: cikti_1200/drugs.jsonl
+  #   embed_field: embed_text   # vektöre giden metin (önekli); boşsa 'text'. Metrikler her zaman ham 'text' üzerinden
+  # - name: raw_ocr
+  #   clean_json: data/prospekt_raw_ocr.json
+  #   metadata_json: data/titck_clean_metadata.json
+
+chunking:
+  max_chars: 1200
+  overlap_lines: 0
+  prefix: false        # true: chunk başına "İlaç: ... | Bölüm: ..." eklenir (ayrı deney olarak çalıştır)
+
+queries:
+  tier0_seed: 42
+  tier0_per_drug_per_section: 1   # Tier 0: şablon sorular (otomatik)
+  tier2_multi: 40                 # Tier 2: "A ile B birlikte kullanılır mı?" (otomatik); 0 = kapalı
+  extra_files:                    # Tier 1 altın set (elle) ve varsa Tier 3 (LLM + onay)
+    - results/queries_gold_v2_bench.jsonl
+    # Onaydan sonra (build_eval_set.py aktar) aç:
+    # - results/evalset/tam/queries_golden.jsonl   # Tier 1'e eklenir
+    # - results/evalset/tam/queries_silver.jsonl   # Tier 3
+
+filtered_modes: true   # her moda ek olarak '+filtre' (sorgudan ilaç tanı, aramayı o ilaca daralt) çalıştır
+
+out_dir: results
+cache_dir: cache
+top_k: 10
+
+models:
+  - name: tfidf-char-baseline        # alt sınır: bunu geçemeyen embedding işe yaramaz
+    kind: tfidf
+
+  - name: bge-m3
+    kind: bgem3                      # dense + sparse + hybrid birlikte ölçülür
+    hf_id: BAAI/bge-m3
+    max_seq_length: 512
+    batch_size: 32
+
+  - name: multilingual-e5-large
+    kind: st
+    hf_id: intfloat/multilingual-e5-large
+    query_prefix: "query: "
+    passage_prefix: "passage: "
+    max_seq_length: 512
+    batch_size: 32
+
+  # 8 GB VRAM'e sığar (fp16)
+  - name: qwen3-embedding-0.6b
+    kind: st
+    hf_id: Qwen/Qwen3-Embedding-0.6B
+    # arkadaşın kullandığı talimat (BENIOKU.md); "Query:" sonrasında boşluk YOK
+    query_prefix: "Instruct: Bir ilaç hakkındaki soruya cevap veren kullanma talimatı paragraflarını bul\nQuery:"
+    passage_prefix: ""
+    max_seq_length: 512
+    batch_size: 16
+
+  # Türkçe'ye özel: ModernBERT-large, 1024 boyut, prefix gerekmez, Apache-2.0
+  # (kaynak: huggingface.co/newmindai/Mursit-Large-TR-Retrieval; model 2048 token destekler, burada 512 ile adil kıyas)
+  - name: mursit-large-tr-retrieval
+    kind: st
+    hf_id: newmindai/Mursit-Large-TR-Retrieval
+    max_seq_length: 512
+    batch_size: 16
+
+  # Arkadaşın önerisi. HF kimliği doğrulanmadı; indirme hata verirse model sayfasındaki kimliği kullan.
+  # Önek/uzunluk bilgisi makalede yok: önce öneksiz dene. trust_remote_code yalnızca güvendiğin depo için aç
+  # (model kodu bilgisayarında çalışır); önce model sayfasındaki dosyalara bak.
+  # - name: turkembed4retrieval
+  #   kind: st
+  #   hf_id: newmindai/TurkEmbed4Retrieval
+  #   max_seq_length: 512
+  #   batch_size: 16
+
+  # - name: jina-embeddings-v3
+  #   kind: st
+  #   hf_id: jinaai/jina-embeddings-v3
+  #   trust_remote_code: true
+  #   max_seq_length: 512
+  # - name: gte-multilingual-base
+  #   kind: st
+  #   hf_id: Alibaba-NLP/gte-multilingual-base
+  #   trust_remote_code: true

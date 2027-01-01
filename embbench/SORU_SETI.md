@@ -13,6 +13,7 @@ Tier'lar özette AYRI raporlanır; birbirine karıştırılmaz.
 ## Tier 1 şeması (`queries_gold.jsonl`, satır başına bir soru)
 - `qid`, `text` (soru), `drug_id` (cevapsızsa null)
 - `evidence`: cevabın geçtiği cümle, prospektüsten BİREBİR. Doğru chunk'lar bundan bulunur (chunk ID'ye bağlı değiliz)
+- `alt_evidence` (opsiyonel): aynı soruyu cevaplayan başka cümleler; herhangi biri chunk'ta geçerse doğru sayılır
 - `answerable`: false ise bilgi prospektüste yoktur
 - `equivalent_drug_ids`: aynı cümleyi içeren kardeş ilaçlar (aynı etken madde, farklı ürün/doz)
 - `absent_terms`: korpusa bağlı cevapsızlar için. Terim korpusta bulunursa soru otomatik elenir

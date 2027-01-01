@@ -3,6 +3,7 @@
   python scripts/import_gold_set.py --src soru_seti.jsonl --out results/queries_gold.jsonl
 
 - kanit -> evidence (chunk ID'lerine DEĞİL kanıt cümlesine bağlanır; chunking değişse de geçerli kalır)
+- alt_kanit (opsiyonel, str ya da liste) -> alt_evidence: aynı soruyu cevaplayan başka cümleler, biri yeter
 - esdeger_chunk_idleri -> equivalent_drug_ids (esnek metrik: aynı bilgi, kardeş ilaç)
 - tip alanı iki ekseni karıştırıyordu; burada ayrılır:
     meta.dil        : kolay | parafraz        (soru dili)
@@ -51,7 +52,8 @@ def main():
         tip = r["tip"]
         qs.append(Query(
             qid=r["id"], text=r["soru"], tier=1, drug_id=r["drug_id"], section=section_key(r["bolum"]),
-            evidence=r["kanit"], answerable=r["cevaplanabilir"], equivalent_drug_ids=eq,
+            evidence=r["kanit"], answerable=r["cevaplanabilir"],
+            alt_evidence=([r["alt_kanit"]] if isinstance(r.get("alt_kanit"), str) else list(r.get("alt_kanit") or [])), equivalent_drug_ids=eq,
             absent_terms=ABSENT_TERMS.get(r["id"], []),
             meta={"tip": tip, "dil": tip if tip in ("kolay", "parafraz") else "",
                   "kardes_var": bool(eq), "doz_ozgu": tip == "doz_varyant",

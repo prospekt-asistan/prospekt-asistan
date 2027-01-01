@@ -7,7 +7,9 @@ ESNEK (_len) : aynı bilgiyi içeren eşdeğer (kardeş) ilaç chunk'ları da do
 
 Temizlik (sağlık için kritik):
   wrong_drug_top1       top-1 chunk sorulan ilaçtan değil (kardeş ilaç dahil)
-  unrelated_drug_top1   top-1 chunk ne sorulan ne de eşdeğer ilaçtan  <- asıl tehlikeli hata
+  unrelated_drug_top1   top-1 chunk ne sorulan ne de EŞDEĞER (aynı cümleyi içeren) ilaçtan
+  unrelated_ingredient_top1  top-1 chunk başka ETKEN MADDEDEN (arkadaşın 'ilgisiz ilaç@1' tanımı)
+  dose_sibling_top1     doza özgü soruda top-1 aynı etken maddeli başka doz (yalnız doz_ozgu sorular)
   wrong_drug@k          top-k içinde sorulan ilaçtan olmayan chunk oranı
   same_element_wrong@5  yanlış ilaçlardan kaçı aynı etken maddeli (jenerik karışıklığı)
   wrong_section_top1    top-1 doğru ilaç ama yanlış bölüm (yalnız Tier 0)
@@ -25,7 +27,7 @@ import math
 import numpy as np
 
 from .chunking import Chunk
-from .queries import Query
+from .queries import Query, fold
 
 KS = (1, 3, 5, 10)
 
@@ -47,7 +49,7 @@ def _rank_block(flags: list[bool], n_rel: int, suffix: str = "", full: bool = Tr
     return out
 
 
-def per_query_metrics(q: Query, ranked: list[Chunk], rel: dict) -> dict:
+def per_query_metrics(q: Query, ranked: list[Chunk], rel: dict, elem_of: dict | None = None) -> dict:
     if "targets" in rel:  # çoklu ilaç
         tsets = rel["targets"]
         out: dict = {}
@@ -72,6 +74,13 @@ def per_query_metrics(q: Query, ranked: list[Chunk], rel: dict) -> dict:
         out[f"wrong_drug@{k}"] = sum(c.drug_id != q.drug_id for c in ranked[:k]) / k
     out["wrong_drug_top1"] = float(ranked[0].drug_id != q.drug_id)
     out["unrelated_drug_top1"] = float(ranked[0].drug_id not in ok_drugs)
+    if elem_of and q.drug_id in elem_of:  # arkadaşın tanımı: kardeş = aynı etken madde (Türkçe harfler katlanır)
+        t_el, top = fold(elem_of[q.drug_id]), ranked[0]
+        wrong1 = top.drug_id != q.drug_id
+        same_el = fold(top.element) == t_el
+        out["unrelated_ingredient_top1"] = float(wrong1 and not same_el)  # başka etken madde: asıl tehlikeli hata
+        if q.meta.get("doz_ozgu"):  # doza özgü soruda 1. sırada kardeş (başka doz) ürün
+            out["dose_sibling_top1"] = float(wrong1 and same_el)
     wrong5 = [c for c in ranked[:5] if c.drug_id != q.drug_id]
     target_el = next((c.element for c in ranked if c.drug_id == q.drug_id), None)
     out["same_element_wrong@5"] = (

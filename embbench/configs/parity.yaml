@@ -1,0 +1,66 @@
+# EŞLEŞME TESTİ: arkadaşın degerlendir.py'siyle aynı girdi, aynı kanıt eşleşmesi, aynı model ayarı.
+# Hazırlık:
+#   1) arkadaşın paketini embbench/data/embbench_icin/ altına aç (data/ klasörü git'te yok sayılır)
+#   2) python scripts/import_gold_set.py --src data/embbench_icin/soru_seti.jsonl --out results/queries_gold.jsonl
+#   3) python run_benchmark.py --config configs/parity.yaml --models bge-m3
+#   4) python scripts/diff_with_friend.py --ours results/parity/soru_bazli_bge-m3_dense_B_embed_text.json \
+#         --theirs data/embbench_icin/bizim_sonuclar_bge_m3_filtresiz.json
+run_name: parity
+evidence_match: raw             # degerlendir.py: boşluk-normalize, büyük/küçük harf duyarlı birebir alt dize
+detections_json: data/embbench_icin/ilac_tani_sonuclari.json   # '+tani' modu: onların tanıyıcısı (qid -> drug_idler)
+filtered_modes: false           # benim drugid.py'm kapalı; yalnızca onların tanıması denenir
+
+data:
+  - name: A_text                # onların chunk'ları, HAM metin
+    chunks_jsonl: data/embbench_icin/chunks.jsonl
+    drugs_jsonl: data/embbench_icin/drugs.jsonl
+    embed_field: text
+  - name: B_embed_text          # onların chunk'ları, ÖNEKLİ metin ("İlaç: … | Etken madde: … | Bölüm: …")
+    chunks_jsonl: data/embbench_icin/chunks.jsonl
+    drugs_jsonl: data/embbench_icin/drugs.jsonl
+    embed_field: embed_text
+
+chunking: {max_chars: 1200, overlap_lines: 0, prefix: false}   # chunks_jsonl için kullanılmaz; önek ikinci kez EKLENMEZ
+
+queries:
+  tier0_seed: 42
+  tier0_per_drug_per_section: 0   # yalnızca altın 66 soru
+  tier2_multi: 0
+  extra_files:
+    - results/queries_gold.jsonl
+
+out_dir: results
+cache_dir: cache
+top_k: 10
+
+models:
+  - name: bge-m3
+    kind: bgem3
+    hf_id: BAAI/bge-m3
+    max_seq_length: 512
+    batch_size: 32
+    doc_fp16_roundtrip: true     # onların vektör DB'si halfvec (16 bit); belge vektörlerini aynı şekilde yuvarla
+
+  # Eşleşme testi geçince aynı ayarlarla diğer modeller (komut: --models multilingual-e5-large qwen3-embedding-0.6b ...)
+  - name: multilingual-e5-large
+    kind: st
+    hf_id: intfloat/multilingual-e5-large
+    query_prefix: "query: "
+    passage_prefix: "passage: "
+    max_seq_length: 512
+    batch_size: 32
+    doc_fp16_roundtrip: true
+  - name: qwen3-embedding-0.6b
+    kind: st
+    hf_id: Qwen/Qwen3-Embedding-0.6B
+    query_prefix: "Instruct: Bir ilaç hakkındaki soruya cevap veren kullanma talimatı paragraflarını bul\nQuery:"
+    passage_prefix: ""
+    max_seq_length: 512
+    batch_size: 16
+    doc_fp16_roundtrip: true
+  - name: mursit-large-tr-retrieval
+    kind: st
+    hf_id: newmindai/Mursit-Large-TR-Retrieval
+    max_seq_length: 512
+    batch_size: 16
+    doc_fp16_roundtrip: true

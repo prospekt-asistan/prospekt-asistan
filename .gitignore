@@ -86,4 +86,8 @@ embbench/results/*/per_query.jsonl
 embbench/cache/
 .vs/
 
-!embbench/tests/test_core.py
+# Yukarıdaki test_*.py / check_*.py kuralları embbench dosyalarını dışarıda bırakmasın
+!embbench/tests/test_*.py
+!embbench/scripts/check_*.py
+
+embbench/data/

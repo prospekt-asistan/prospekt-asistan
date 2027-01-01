@@ -1,0 +1,3 @@
+data,n_drugs,n_chunks,chars_p50,chars_p90,chars_max
+A_text,44,671,889.0,1167.0,1199
+B_embed_text,44,671,889.0,1167.0,1199

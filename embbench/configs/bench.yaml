@@ -4,24 +4,14 @@ run_name: kt_v1
 # model x veri versiyonu matrisi: 2. versiyonu (örn. ham OCR) eklersen temizliğin etkisini ölçersin.
 data:
   - name: clean_v1
-
-
-
-
-
-  #ÇALIŞTIRMADAN ÖNCE BURAYI KENDİ ÇALIŞTIRACAĞANIZ ŞEYE GÖRE GÜNCELLEYİN
-
-    clean_json: C:\Users\Feyza\Desktop\PROSPEKT\prospekt_clean_v1_sample50.json
-    metadata_json: C:\Users\Feyza\Desktop\PROSPEKT\titck_clean_metadata.json
-
-
-
-
+    clean_json: /mnt/user-data/uploads/baf1df3c-prospekt_clean_v1_sample50.json
+    metadata_json: /mnt/user-data/uploads/2de08a76-titck_clean_metadata.json
     # subset_drugs: 2000   # tam veri (15k ilaç) yerine etken madde gruplarını bölmeden alt küme
   # Arkadaşın üretim chunking'ini olduğu gibi kullanmak için (clean_json yerine):
   # - name: prod_chunks
   #   chunks_jsonl: cikti_1200/chunks.jsonl
   #   drugs_jsonl: cikti_1200/drugs.jsonl
+  #   embed_field: embed_text   # vektöre giden metin (önekli); boşsa 'text'. Metrikler her zaman ham 'text' üzerinden
   # - name: raw_ocr
   #   clean_json: data/prospekt_raw_ocr.json
   #   metadata_json: data/titck_clean_metadata.json
@@ -38,6 +28,8 @@ queries:
   extra_files:                    # Tier 1 altın set (elle) ve varsa Tier 3 (LLM + onay)
     - results/queries_gold.jsonl
     # - results/queries_tier3_reviewed.jsonl
+
+filtered_modes: true   # her moda ek olarak '+filtre' (sorgudan ilaç tanı, aramayı o ilaca daralt) çalıştır
 
 out_dir: results
 cache_dir: cache
@@ -65,10 +57,28 @@ models:
   - name: qwen3-embedding-0.6b
     kind: st
     hf_id: Qwen/Qwen3-Embedding-0.6B
-    query_prefix: "Instruct: Verilen bir hasta sorusuna cevap içeren ilaç kullanma talimatı bölümünü bul\nQuery: "
+    # arkadaşın kullandığı talimat (BENIOKU.md); "Query:" sonrasında boşluk YOK
+    query_prefix: "Instruct: Bir ilaç hakkındaki soruya cevap veren kullanma talimatı paragraflarını bul\nQuery:"
     passage_prefix: ""
     max_seq_length: 512
     batch_size: 16
+
+  # Türkçe'ye özel: ModernBERT-large, 1024 boyut, prefix gerekmez, Apache-2.0
+  # (kaynak: huggingface.co/newmindai/Mursit-Large-TR-Retrieval; model 2048 token destekler, burada 512 ile adil kıyas)
+  - name: mursit-large-tr-retrieval
+    kind: st
+    hf_id: newmindai/Mursit-Large-TR-Retrieval
+    max_seq_length: 512
+    batch_size: 16
+
+  # Arkadaşın önerisi. HF kimliği doğrulanmadı; indirme hata verirse model sayfasındaki kimliği kullan.
+  # Önek/uzunluk bilgisi makalede yok: önce öneksiz dene. trust_remote_code yalnızca güvendiğin depo için aç
+  # (model kodu bilgisayarında çalışır); önce model sayfasındaki dosyalara bak.
+  # - name: turkembed4retrieval
+  #   kind: st
+  #   hf_id: newmindai/TurkEmbed4Retrieval
+  #   max_seq_length: 512
+  #   batch_size: 16
 
   # - name: jina-embeddings-v3
   #   kind: st

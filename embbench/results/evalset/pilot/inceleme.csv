@@ -1,0 +1,345 @@
+﻿karar;query_id;set;category;difficulty;drug_name;question;reference_answer;reviewer_notes;hatalar;uyarilar;absent_terms;esdeger_ilaclar;llm_notu;metin;kardes_metin
+';G-COL-8f115a;golden;colloquial;hard;PARKYN ER 0,75 MG UZATILMIŞ SALIMLI TABLET;"PARKYN ER 0,75 mg içtiğimden beri gün ortasında bir anda içim geçiyor, otururken sızıp kalıyorum; ilaçtan olabilir mi?";Gündüz vakti aşırı uyku hali ve aniden uyuyakalma;';';';';PARKYN ER 3,75 MG UZATILMIŞ SALIMLI TABLET, PEXOLA ER 3 MG UZATILMIŞ SALIMLI TABLET, PEXOLA ER 4,5 MG UZATILMIŞ SALIMLI TABLET, PARKYN ER 0.375 MG UZATILMIŞ SALIMLI TABLET, PARKYN ER 2,25 MG UZATILMIŞ SALIMLI TABLET;';"• Genellikle bacaklarda olmak üzere, aşırı sıvı birikimi(periferal ödem)
+• Baş ağrısı
+• Tansiyonun düşmesi (hipotansiyon)
+• Anormal rüyalar
+• Kabızlık
+• Çift görme, bulanık görme ve görme keskinliğinde azalma dahil, görme bozuklukları
+• Kusma (hastalık hali)
+• İştah azalması dahil kilo kaybı
+Yaygın olmayan:
+− Kişinin kendi iyilik halinin zarar görmesinden aşırı korku duyması (paranoya)
+− Sanrı (delüzyon)
+− Gündüz vakti aşırı uyku hali ve aniden uyuyakalma
+− Hafıza kayıpları (amnezi)
+− Hareketlerde artış ve hareketsiz duramama (hiperkinezi)
+− Kilo artışı
+− Alerjik reaksiyonlar (örneğin; döküntü, kaşıntı, aşırı duyarlılık)
+− Bayılma
+− Kalp yetmezliği (nefes darlığına veya ayak bileklerinde şişmeye neden olan kalp
+sorunları)*
+− Uygun olmayan antidiüretik hormon (vücudun su dengesini düzenleyen hormon)
+salımı*
+− Huzursuzluk
+− Nefes almakta güçlük (dispne)
+− Hıçkırık
+− Zatürre (akciğer enfeksiyonu) (pnömoni)
+− Kendinize ve başkalarına zarar verebilecek bazı davranışlara yol açan bir dürtü, içgüdü
+veya arzunun engellenememesi. Bunlar arasında şunlar bulunabilir:
+• Ciddi kişisel veya ailesel sonuçlara rağmen aşırı ve güçlü bir kumar oynama
+dürtüsü (isteği)";'
+';G-CON-da57f3;golden;constraint;medium;ELLEACNELLE 2000 MCG/35 MCG KAPLı TABLET;Migren ataklarımda gözümün önünde ışıklar çakıyor, ELLEACNELLE içmem sakıncalı mı?;Görme bozuklukları ile birlikte migreniniz varsa (veya önceden olduysa);';';';';';"Kanıt bir yasak listesinin maddesi; 'KULLANMAYINIZ' başlığı bir önceki parçada kalmış.";"• Atardamarlarda kan pıhtısı oluşma riskini artırabilecek bir hastalığınız varsa. Bu durum,
+aşağıdaki hastalıklar için geçerlidir:
+Bu belge, güvenli elektronik imza ile imzalanmıştır.
+Belge Doğrulama Kodu: 1ZW56M0FyZW56Z1AxM0FyM0FyM0FyS3k0
+Belge Takip Adresi:https://www.turkiye.gov.tr/saglik-titck-ebys
+• Kan damarlarınızı etkileyen diyabet (şeker hastalığı)
+• Çok yüksek tansiyon
+• Kanınızdaki yağ düzeyinin çok yüksek olması (kolesterol veya trigliserid)
+• Toplardamar veya atardamarlarınızda kan pıhtılaşması ile ilgili kalıtsal veya edinilmiş
+yatkınlığınız varsa (örn. Aktifleşmiş protein C (APC) direnci, antitrombin-III eksikliği,
+protein C eksikliği, protein S eksikliği, Hiperhomosisteinemi ve antifosfolipid antikorları
+(antikardiyolipin antikorları, lupus antikoagülanı)),
+• Görme bozuklukları ile birlikte migreniniz varsa (veya önceden olduysa),
+• Herhangi bir zamanda şiddetli karaciğer hastalığınız olduysa ve doktorunuz karaciğer
+testlerinizin henüz normale dönmediğini söylediyse,
+• Karaciğer tümörü varlığı ya da hikayeniz varsa,
+• Menenjiyomunuz varsa veya daha önce bir menenjiyom teşhisi konulduysa (beyin ile
+kafatası arasındaki doku tabakasında genellikle iyi huylu bir tümör)";'
+';G-CON-f9becd;golden;constraint;medium;KIOVIG 5 G/ 50 ML IV INFÜZYON/SC KULLANIM IÇIN ÇÖZELTI IÇEREN FLAKON;10 yaşındaki oğluma KIOVIG 5 g/50 ml takılacak, miktarı büyüklerinkinden farklı mı ayarlanıyor?;KIOVIG vücut ağırlığına ve klinikte alınan yanıta göre verildiğinden, çocuklarda ve ergenlerde (0-18 yaş) doz ve uygulama sıklığı değişmez.;';';';';KIOVIG 10 G/100 ML IV INFÜZYON/SC KULLANIM IÇIN ÇÖZELTI IÇEREN FLAKON;';"3. KIOVIG nasıl kullanılır?
+Uygun kullanım ve doz/uygulama sıklığı için talimatlar:
+KIOVIG toplardamarlarınızdan (intravenöz yoldan) veya deri altından (subkutan) kullanım
+içindir. İntravenöz uygulamayı doktorunuz veya bir hemşire yapacaktır. İlacınızın dozu ve
+uygulama sıklığı sizde bu hastalığın ne amaçla kullanıldığına ve vücut ağırlığınıza göre
+doktorunuz tarafından belirlenecektir.
+Uygulama yolu ve metodu:
+− Damar içi (intravenöz) yoldan infüzyonla veya deri altına (subkutan) uygulanarak
+kullanılır.
+− Direkt olarak veya %5 glukoz çözeltisi ile seyreltildikten sonra damar içerisine
+(intravenöz) uygulanır.
+− Uygulama başlangıcında KIOVIG'i yavaş bir şekilde almaya başlayacaksınız. Sizin ne
+ölçüde rahat olduğunuza bağlı olarak doktorunuz uygulama hızını giderek arttırabilir.
+− Deri altı (subkutan) uygulama yoluyla ilgili bilgiler bu talimatın ekinde bulunmaktadır.
+KIOVIG'i ancak tedavinizi üstlenen sağlık görevlisi tarafından size ayrıntılı olarak
+anlatıldıktan sonra bu yolla kullanınız.
+Değişik yaş grupları:
+Çocuklarda kullanımı:
+KIOVIG vücut ağırlığına ve klinikte alınan yanıta göre verildiğinden, çocuklarda ve
+ergenlerde (0-18 yaş) doz ve uygulama sıklığı değişmez.";'
+';G-CON-5cb740;golden;constraint;hard;LOXASİD 750 MG FİLM TABLET;Midem ekşidiği için asit giderici çiğniyorum, LOXASİD'in işe yaramasını engeller mi?;Bazı ilaçlar LOXASİD’in etkisini azaltabilir − Antasitler (sindirim güçlüğü tedavisi için kullanılır);';';';';ERADİKS 750 MG FİLM TABLET, QUINOX 500 MG FİLM TABLET, ROXIN 500 MG FILM KAPLI TABLET, SİFLOKS 500 MG FİLM KAPLI TABLET, ROFLAZİN 250 MG FİLM TABLET, CİPRO 750 MG FİLM TABLET;';"− Vitamin K antagonistleri (ör, varfarin, asenokumarol, fenprokumon ya da fluindion)
+veya diğer ağızdan alınan kan sulandırıcılar,
+− Ropinirol (Parkinson hastalığında kullanılan bir ilaç),
+− Klozapin (Psikiyatri hastalıklarının tedavisinde kullanılan bir ilaç),
+− Fenitoin (Sara (epilepsi) için kullanılan bir ilaç),
+− Olanzapin (psikiyatri hastalıklarının tedavisinde kullanılan antipsikotik bir ilaç)
+− Zolpidem (uyku bozukluları için kullanılan bir ilaç).
+LOXASİD aşağıdaki ilaçların kanınızdaki seviyesini arttırabilir
+− Pentoksifilin (dolaşım problemleri için),
+− Kafein
+− Duloksetin (depresyon, diyabetik sinir hasarı ve idrar tutamama için),
+− Lidokain (kalp rahatsızlıkları veya anestezi için),
+− Sildenafil (erkeklerde sertleşme sorunu olarak adlandırılan erektil disfonksiyon için)
+− Agomelatin (depresyon tedavisi için kullanılan bir ilaç)
+Bazı ilaçlar LOXASİD’in etkisini azaltabilir
+− Antasitler (sindirim güçlüğü tedavisi için kullanılır),
+− Mineral destek ilaçları,
+− Sükralfat (mide yanması, sindirim güçlüğü, mide veya bağırsaktaki ülser tedavisinde
+kullanılır),
+− Polimerik fosfat bağlayıcı (sevelamer, lanthanum karbonat) (böbrek rahatsızlığı bulunan";'
+';G-DIS-f7e23f;golden;disambiguation;medium;RULID 150 MG FILM TABLET;RULİD 150 mg'ın bir blisterinde kaç hap var?;10 film tablet içeren blister ambalajlarda kullanıma sunulmuştur.;';';';';';300 mg'lık üründe 7 tablet yazıyor.;"1. RULİD nedir ve ne için kullanılır?
+RULİD, 1 tablette 150 mg roksitromisin etkin maddesi içerir. 10 film tablet içeren blister
+ambalajlarda kullanıma sunulmuştur.
+Piyasada RULİD 300 mg film tablet adlı bir formu daha bulunmaktadır.
+RULİD, makrolidler adı verilen gruba dahil bir antibiyotiktir. Bu antibiyotikler,
+enfeksiyonunuza neden olan bakterileri öldürerek veya büyümesini durdurarak etki gösterir.
+Diğer antibiyotikler gibi RULİD de grip gibi viral enfeksiyonlara karşı etkili değildir.
+RULİD, vücudun farklı bölgelerinde bakterilerin neden olduğu enfeksiyonları tedavi etmek için
+kullanılır. Örneğin:
+• Akut farenjit (boğaz ağrısı ve yutkunma sırasında rahatsızlık)
+• Bademcik iltihabı
+• Sinüzit (sinüs iltihabı)
+• Akut bronşit (öksürüğe neden olan bronş iltihabı)
+• Kronik bronşitin alevlenmesi
+• Zatürre (ateş, halsizlik, baş ağrısı ile belirtilerini gösteren akciğer enfeksiyonu)
+• Deri ve yumuşak doku enfeksiyonu
+• Gonokok adlı bakterinin neden olmadığı idrar yolu enfeksiyonu
+• İmpetigo (ciltte yaralara neden olan bakteriyel enfeksiyon)";"RULID 300 MG FILM TABLET: 1. RULİD nedir ve ne için kullanılır?
+RULİD, 1 tablette 300 mg roksitromisin etkin maddesini içeren beyaz renkli silindirik bir
+film kaplı tablettir. 7 film tablet içeren blister ambalajlarda kullanıma sunulmuştur.
+Piyasada RULİD 150 mg film tablet adlı bir formu daha bulunmaktadır.
+RULİD, makrolidler adı verilen gruba dahil bir antibiyotiktir. Duyarlı mikroorganizmaların
+neden olduğu enfeksiyonların tedavisinde kullanılır.
+RULİD 300 mg film tablet yetişkinlerde aşağıdaki durumlarda kullanılır:
+• Kulak, burun veya boğaz bölgesinde yerleşmiş bir enfeksiyonu tedavi etmek için
+• Solunum yollarına (akciğerler, bronşlar gibi) yerleşmiş bir enfeksiyonu tedavi etmek için
+• Üreme organlarına yerleşmiş bir enfeksiyonu tedavi etmek için
+• Cinsel temasla geçen bir enfeksiyonu tedavi etmek için
+• Derinizde veya yumuşak dokularda yerleşen bir enfeksiyonu tedavi etmek için
+• Ağız boşluğunda yerleşmiş bir enfeksiyonu tedavi etmek için"
+';G-NEG-897ddf;golden;negative;hard;GADEXON 8 MG/2 ML ENJEKSİYONLUK ÇÖZELTİ;"GADEXON iğnesi oldum, haftaya maçım var; doping testinde sorun çıkarır mı?";';';';';doping, sporcu;';';(tüm belge);'
+';G-NEG-1ebbc2;golden;negative;medium;TOFRANIL 25MG DRAJE;TOFRANIL kullanırken Kızılay'a kan bağışı yapabilir miyim?;';';';';bağış;';';(tüm belge);'
+';S-FAC-da5047;silver;factual;easy;ANDROCUR 50 MG TABLET;ANDROCUR 50 mg'ın bir kutusundan kaç tablet çıkıyor?;PVC/AL folyo blister ambalajda 50 adet ANDROCUR® tablet bulunmaktadır.;';';';';';';"1. ANDROCUR® nedir ve ne için kullanılır?
+• ANDROCUR® 50 mg etkin madde olarak siproteron asetat içerir. ANDROCUR® laktoz (sığır
+kaynaklı) içerir.
+• PVC/AL folyo blister ambalajda 50 adet ANDROCUR® tablet bulunmaktadır.
+• ANDROCUR® ayrıca 100 mg siproteron asetat içeren, 30 tabletlik ambalajda da
+sunulmaktadır.
+• ANDROCUR® 50 mg bir anti-androjendir. Dişi organizmada da küçük miktarlarda üretilen
+erkek seks hormonlarının (androjenlerin) etkisini engeller. Ayrıca, progestojenik ve antigonadotropik bir etkiye sahiptir.
+• ANDROCUR® 50 mg ile tedavi edilen erkeklerde cinsel dürtü azalır, sertleşme bozukluğu
+görülebilir ve gonad (üreme organı) fonksiyonu engellenir; bu değişimler tedavi sona erdikten
+sonra eski durumuna geri dönerler.
+• ANDROCUR® 50 mg; prostat gibi androjen bağımlı efektör organları, gonad ve (veya)
+adrenal korteks kaynaklı androjenlere karşı korur.
+• Kadınlarda patolojik hirsutizm hafifler; ancak aynı zamanda androjenlerin sebep olduğu saç
+dökülmesinin yanı sıra yağ bezlerinin hiperaktivitesi de azalır. Tedavi sırasında yumurtalık ile
+ilgili fonksiyon engellenir.
+Erkeklerde
+ANDROCUR® 50 mg:";'
+';S-FAC-72a737;silver;factual;medium;ALUNBRIG 180 MG FILM KAPLı TABLET;Karaciğeri ağır derecede bozuk bir hastada ALUNBRIG 180 mg tedavisinin ilk haftasından sonra günlük doz kaç mg olur?;"Şiddetli karaciğer yetmezliği olan hastalar için; ilk 7 gün boyunca günde bir defa 60 mg’lık azaltılmış başlangıç dozu, daha sonra günde bir defa 120 mg tavsiye edilir.";';';';';ALUNBRIG 90 MG VE 180 MG FILM KAPLı TABLET TEDAVIYE BAşLANGıç PAKETI, ALUNBRIG 30 MG FILM KAPLı TABLET, ALUNBRIG 90 MG FILM KAPLı TABLET;';"65 yaş ve üzeri hastalardan elde edilen sınırlı veriler, yaşlılarda doz ayarlamasının gerekli olmadığını
+öne sürmektedir. 85 yaş üzeri hastalara ilişkin veri mevcut değildir.
+Özel kullanım durumları:
+Böbrek yetmezliği:
+Hafif veya orta dereceli böbrek yetmezliği olan hastalar için ALUNBRİG doz ayarlaması gerekli
+değildir. Şiddetli böbrek yetmezliği olan hastalar için; ilk 7 gün boyunca günde bir defa 60 mg’lık
+azaltılmış başlangıç dozu, daha sonra günde bir defa 90 mg tavsiye edilir.
+Karaciğer yetmezliği:
+Hafif dereceli karaciğer yetmezliği veya orta derecede karaciğer yetmezliği olan hastalar için
+ALUNBRİG doz ayarlaması gerekli değildir. Şiddetli karaciğer yetmezliği olan hastalar için; ilk 7
+gün boyunca günde bir defa 60 mg’lık azaltılmış başlangıç dozu, daha sonra günde bir defa 120 mg
+tavsiye edilir.
+Eğer ALUNBRİG’in etkisinin çok güçlü veya zayıf olduğuna dair bir izleniminiz var ise doktorunuz
+veya eczacınız ile konuşunuz.
+Kullanmanız gerekenden daha fazla ALUNBRİG kullandıysanız
+ALUNBRİG’den kullanmanız gerekenden daha fazlasını kullanmışsanız bir doktor veya eczacı ile
+konuşunuz.
+ALUNBRİG’i kullanmayı unutursanız
+Unutulan dozları dengelemek için çift doz kullanmayınız.";'
+';S-FAC-bed58c;silver;factual;medium;PROHELIX 35 MG/5 ML ŞURUP;PROHELİX şurubun kapağını açtım, ne kadar süre içinde bitirmem gerekir?;Şişe açıldıktan sonra 25°C’nin altındaki oda sıcaklığında 3 ay saklanabilir.;';';';';';';"5. PROHELİX saklanması
+PROHELİX’i çocukların göremeyeceği, erişemeyeceği yerlerde ve ambalajında saklayınız.
+Şişe açıldıktan sonra 25°C’nin altındaki oda sıcaklığında 3 ay saklanabilir.
+Bitki ekstresi içermesi nedeniyle PROHELİX’ te bazen hafif bulanıklık ya da hafif tat değişiklikleri
+görülebilir; ancak bunların preparatın tedavi edici etkinliği üzerinde olumsuz bir etkisi yoktur.
+Eğer üründe ve/veya ambalajında bozukluklar fark ederseniz PROHELİX’i kullanmayınız.
+Son kullanma tarihiyle uyumlu olarak kullanınız.
+Ambalaj üzerindeki son kullanma tarihinden sonra PROHELİX’i kullanmayınız.
+Son kullanma tarihi geçmiş veya kullanılmayan ilaçları çöpe atmayınız! Çevre, Şehircilik ve İklim
+Değişikliği Bakanlığınca belirlenen toplama sistemine veriniz.
+Bu ilaçla ilgili ayrıntılı ve güncel bilgilere, akıllı telefon/tablet veya bir karekod okuyucu ile karekodu
+tarayarak ulaşabilirsiniz.";'
+';S-COL-f559e0;silver;colloquial;hard;PARKYN ER 2,25 MG UZATILMIŞ SALIMLI TABLET;"PARKYN ER 2,25 mg'a geçtim, elim ayağım istemeden oynayıp duruyor; bunu ilaç mı yapıyor?";Kol ve bacaklarda anormal, kontrolsüz hareketler (diskinezi);';';';';PARKYN ER 3,75 MG UZATILMIŞ SALIMLI TABLET, PEXOLA ER 3 MG UZATILMIŞ SALIMLI TABLET, PEXOLA ER 4,5 MG UZATILMIŞ SALIMLI TABLET, PARKYN ER 0.375 MG UZATILMIŞ SALIMLI TABLET, PARKYN ER 0,75 MG UZATILMIŞ SALIMLI TABLET;';"4. Olası yan etkiler nelerdir?
+Tüm ilaçlar gibi, PARKYN ER uzatılmış salımlı tabletin içeriğinde bulunan maddelere duyarlı
+olan kişilerde yan etkiler olabilir. Ancak bu yan etkiler ilacı kullanan herkeste ortaya çıkmaz.
+Yan etkilerin değerlendirilmesinde aşağıdaki sıklık tanımları dikkate alınmıştır:
+Çok yaygın
+:10 hastada 1’den fazlasını etkileyebilir
+Yaygın
+:10 hastada 1 kişiye kadarını etkileyebilir
+Yaygın olmayan
+:100 hastada 1 kişiye kadarını etkileyebilir
+Seyrek
+:1.000 hastada 1 kişiye kadarını etkileyebilir
+Çok seyrek
+:10.000 hastada 1 kişiye kadarını etkileyebilir
+Bilinmiyor
+:Eldeki verilerden hareketle tahmin edilemeyen
+Aşağıdaki yan etkiler ortaya çıkabilir:
+Çok yaygın:
+• Kol ve bacaklarda anormal, kontrolsüz hareketler (diskinezi)
+• Uyku hali
+• Baş dönmesi
+• Bulantı
+Yaygın:
+• Alışılmadık şekilde davranma dürtüsü
+• Var olmayan şeyleri görme, işitme veya hissetme (halüsinasyonlar)
+• Zihin karışıklığı (konfüzyon)
+• Bitkinlik
+• Uykusuzluk (insomnia)
+• Genellikle bacaklarda olmak üzere, aşırı sıvı birikimi (periferal ödem)
+• Baş ağrısı
+• Tansiyonun düşmesi (hipotansiyon)
+• Anormal rüyalar
+• Kabızlık";'
+';S-COL-457ee1;silver;colloquial;medium;KARBAMİN 200 MG TABLET;Göz tansiyonum yüksek çıktı, KARBAMİN içerken dikkat etmem gereken bir durum var mı?;Göz basıncınızda artış (glokom) varsa veya idrarınızı tutamıyorsanız.;';';';';';';"(depresyona/ruhsal çöküntüye karşı etkili ilaç) grubuna ait ilaçlar kullanıyorsanız.
+KARBAMİN 'i aşağıdaki durumlarda DİKKATLİ KULLANINIZ
+Eğer:
+• Kan hastalığınız varsa (diğer ilaçların neden olduğu durumlar da dahil).
+• Daha önce okskarbazepin ya da diğer herhangi bir ilaca karşı anormal bir hassasiyet
+(döküntü
+ya da diğer alerji belirtileri) gösterdiyseniz. Karbamazepine karşı alerjiniz olup olmadığına
+dikkat etmeniz önemlidir, okskarbazepine (Trileptal) karşı da alerjik bir reaksiyon geliştirme
+olasılığınız yaklaşık 4'de 1 'dir (%25).
+• Kalp, karaciğer ya da böbrek hastalığınız varsa ya da önceden vardı ise.
+• Göz basıncınızda artış (glokom) varsa veya idrarınızı tutamıyorsanız.
+• Doktorunuz size zihin karışıklığının ve huzursuzluğun eşlik edebileceği, psikoz (bir tür
+ruhsal
+bozukluk) olarak adlandırılan zihinsel bir hastalığınız olduğunu söylediyse.
+• Hormon içeren doğum kontrol hapları kullanıyorsanız. KARBAMİN bu doğum kontrol
+ilacını etkisiz hale getirebilir. Bu nedenle, KARBAMİN kullanırken farklı ya da İlave hormon
+dışı bir doğum kontrol yöntemi kullanmalısınız. Bu istenmeyen gebeliklerin önlenmesine
+yardımcı olacaktır.";'
+';S-COL-c4dcc8;silver;colloquial;hard;PLOXAL 200 MG IV İNFÜZYON İÇİN LİYOFİLİZE TOZ İÇEREN STERİL APİROJEN FLAKON;"Babamın bağırsağındaki uru ameliyatla aldılar, şimdi PLOXAL verecekler; bu ilaç böyle durumlarda mı veriliyor?";Doktorunuz size PLOXAL’ı, kalın bağırsak kanserinde (birincil tümör vücudunuzdan tamamen çıkarıldıktan sonra);';';';';';';"1. PLOXAL nedir ve ne için kullanılır?
+• PLOXAL, beyaz veya beyazımsı renkte liyofilize toz şeklindedir, sulandırılarak çözelti
+haline getirilir ve damar yoluyla kullanılır.
+• PLOXAL okzaliplatin etkin maddesi içerir. Çözelti halindeyken 40 ml çözelti içinde 200
+mg etkin madde bulunur. Kutunun içinde 50 ml’lik cam flakon bulunur.
+• PLOXAL, kanser tedavisinde kullanılan antineoplastik (antikanser) bir ilaçtır ve platin
+içerir.
+• Doktorunuz size PLOXAL’ı, kalın bağırsak kanserinde (birincil tümör vücudunuzdan
+tamamen çıkarıldıktan sonra) veya vücudun diğer kısımlarına dağılmış kalın bağırsak ve
+kalın bağırsağın aşağı bölümü (rektum) kanserinin tedavisi için reçetelemiş olabilir.
+• PLOXAL, 5- fluorourasil ve folinik asit, bevasizumab, kapesitabin adlı başka kanser
+ilaçlarıyla birlikte uygulanır.";'
+';S-CON-afef0f;silver;constraint;medium;SİPLONE %0,3 GÖZ DAMLASI, ÇÖZELTİ;10 aylık bebeğimin gözü çapaklandı, evdeki SİPLONE damlayı doktora sormadan damlatabilir miyim?;Doktorunuz tarafından reçete edilmediği sürece SİPLONE’yi sadece 1 yaşın üzerindeki çocuklarda kullanınız.;';';';';SİPROGUT % 0.3 GÖZ DAMLASI, ÇÖZELTİ, OPTAVİYA %0,3 GÖZ DAMLASI, ÇÖZELTİ;';"2. SİPLONE’yi kullanmadan önce dikkat edilmesi gerekenler
+SİPLONE’yi aşağıdaki durumlarda KULLANMAYINIZ:
+• Eğer siprofloksasine veya SİPLONE’nin içerdiği diğer yardımcı maddelere karşı
+hassasiyetiniz (alerjiniz) var ise
+• Eğer diğer kinolon adı verilen antibiyotiklere karşı hassasiyetiniz (alerjiniz) var ise
+SİPLONE’yi aşağıdaki durumlarda DİKKATLİ KULLANINIZ:
+• SİPLONE’yi sadece gözleriniz için kullanınız.
+• Doktorunuz tarafından reçete edilmediği sürece SİPLONE’yi sadece 1 yaşın üzerindeki
+çocuklarda kullanınız.
+• Eğer belirtileriniz kötüleşirse veya aniden yeniden başlarsa, doktorunuza danışınız.
+Özellikle bu ilacın uzun süreli kullanımından sonra diğer enfeksiyonlara (iltihap oluşturan
+mikrobik hastalıklara) karşı daha duyarlı olabilirsiniz.
+• Eğer deri döküntüsü veya kurdeşen, kaşıntı veya solunum problemleri dahil diğer aşırı
+hassasiyet reaksiyonlarının ilk belirtilerini fark ederseniz, tedaviyi bırakınız ve hemen
+doktorunuz ile iletişime geçiniz. Ciddi bir alerjik reaksiyonuz varsa, acil tedaviye ihtiyaç
+duyabilirsiniz.
+• Eğer ilacı kullanırken veya kullandıktan kısa bir süre sonra, liflerinizde ağrı, şişkinlik veya";'
+';S-CON-9e080e;silver;constraint;medium;MİGPRİV ORAL SOLÜSYON İÇİN TOZ;Kızım 15 yaşında ve başı çok ağrıyor, ona MİGPRİV verebilir miyim?;1-18 yaş çocuklarda ve ergenlerde kullanılması önerilmez.;';';';';';';"3. MİGPRİV nasıl kullanılır?
+Uygun kullanım ve doz/uygulama sıklığı için talimatlar:
+MİGPRİV'i daima doktorunuzun söylediğinin şekilde kullanınız. Eğer emin değilseniz doktorunuza veya eczacınıza sorunuz.
+Yetişkinler (18 yaş ve üstü) ve yaşlılar
+• Migrenin ön belirtilerinin başlamasıyla birlikte bir saşe MİGPRİV alınır.
+• Eğer daha iyi hissetmezseniz, iki saat sonra bir saşe daha alabilirsiniz.
+• 24 saat içinde üç saşeden fazla kullanmayın.
+Uygulama yolu ve metodu:
+• MİGPRİV'i ağızdan alınır.
+• Bir saşe içindeki tozun tamamını bir bardak su içine boşaltın. Tozun tamamının çözünmesini bekleyin ve çözeltiyi içiniz.
+Değişik yaş grupları:
+Çocuklarda kullanımı:
+1 yaşın altındaki çocuklarda kesinlikle kullanılmaz.
+1-18 yaş çocuklarda ve ergenlerde kullanılması önerilmez.
+Yaşlılarda kullanımı:
+Yaşlılarda böbrek ve karaciğer fonksiyonları ve genel durum dikkate alınarak doz azaltılması düşünülmelidir.
+Özel kullanım durumları:
+Böbrek yetmezliği/Karaciğer yetmezliği";'
+';S-DIS-d4886a;silver;disambiguation;hard;CARDOPAN 320 MG FILM KAPLı TABLET;30 kiloluk çocuğuma CARDOPAN 320 mg film kaplı tablet yazıldı, normalde günde ne kadar alması gerekir?;35 kg’dan zayıf hastalarda normal doz günde bir kez 40 mg valsartandır.;';';';';';160 mg'lık üründe çocuklar için deneyim olmadığı yazıyor.;"doktorunuz daha yüksek dozları reçete edebilir (doz 160 mg’a ve maksimum 320 mg’a
+artırılabilir).
+Yetişkinlerde kalp yetmezliğinde: Tedaviye genellikle günde iki kere 40 mg ile
+başlanır. Doz kademeli olarak, hastanın tolere etme durumuna göre, günde iki kere 80
+mg ve günde iki kere 160 mg’a çıkarılır.
+Yetişkinlerde kalp krizinden sonra: Tedaviye genellikle günde iki kere 20 mg’lık düşük
+bir dozda olmak üzere, 12 saat içerisinde başlanır. Doktorunuz bu dozu birkaç hafta
+içerisinde kademeli olarak maksimum günde iki kere 160 mg’a çıkaracaktır. 20 mg’lık
+doz 40 mg’lık tablet ikiye bölünerek elde edilir.
+Kan basıncı yüksek olan ve kan şekeri normal şeker seviyelerinin üzerinde olan
+hastalarda: Diyabetin ilerlemesini geciktirmek için kullanıldığında gerekli doz günde 1
+defa 80 veya 160 mg’dır. 80 mg ile başlandığında doktorunuz dozu 160 mg ‘a
+yükseltebilir.
+Uygulama yolu ve metodu:
+CARDOPAN yalnızca ağız yoluyla kullanılır.
+CARDOPAN aç karnına ya da besinlerle birlikte alınabilir. Tableti bir bardak su ile
+yutunuz.
+Değişik yaş grupları:
+Çocuklarda kullanımı:
+35 kg’dan zayıf hastalarda normal doz günde bir kez 40 mg valsartandır.";"CARDOPAN 160 MG FILM KAPLı TABLET: doktorunuz daha yüksek dozları reçete edebilir (doz 160 mg’a ve maksimum 320 mg’a
+artırılabilir).
+Yetişkinlerde kalp yetmezliğinde: Tedaviye genellikle günde iki kere 40 mg ile
+başlanır. Doz kademeli olarak, hastanın tolere etme durumuna göre, günde iki kere 80
+mg ve günde iki kere 160 mg’a çıkarılır.
+Yetişkinlerde kalp krizinden sonra: Tedaviye genellikle günde iki kere 20 mg’lık düşük
+bir dozda olmak üzere, 12 saat içerisinde başlanır. Doktorunuz bu dozu birkaç hafta
+içerisinde kademeli olarak maksimum günde iki kere 160 mg’a çıkaracaktır. 20 mg’lık
+doz 40 mg’lık tablet ikiye bölünerek elde edilir.
+Kan basıncı yüksek olan ve kan şekeri normal şeker seviyelerinin üzerinde olan
+hastalarda, diyabetin ilerlemesini geciktirmek için kullanıldığında gerekli doz günde 1
+defa 80 veya 160 mg’dır. 80 mg ile başlandığında doktorunuz dozu 160 mg ‘a
+yükseltebilir.
+Uygulama yolu ve metodu:
+CARDOPAN yalnızca ağız yoluyla kullanılır.
+CARDOPAN aç karnına ya da besinlerle birlikte alınabilir. Tableti bir bardak su ile
+yutunuz.
+Değişik yaş grupları:
+Çocuklarda kullanımı:
+CARDOPAN’ın çocuklarda ve ergenlik dönemindeki gençlerde kullanımına dair deneyim
+bulunmamaktadır.
+Yaşlılarda kullanımı:"
+';S-DIS-1f96b4;silver;disambiguation;hard;BULSEF 2G IV İNFÜZYONLUK VE ENJEKSİYONLUK ÇÖZELTİ İÇİN TOZ İÇEREN FLAKON;BULSEF 2 g kutusundan tozu sulandırmak için ne çıkıyor, lidokain mi su mu?;10 ml’lik enjeksiyonluk su içeren Tip I 1 adet çözücü ampul ile birlikte piyasaya sunulur.;';';';';';0,5 g'lık üründe lidokainli ampul var.;"1. BULSEF nedir ve ne için kullanılır?
+BULSEF, seftriakson adı verilen etkin maddeyi içermektedir. Bu, antibiyotikler adı
+verilen ilaç grubuna dahildir. BULSEF etkisini bakterilerin tam olarak gelişimini
+durdurarak göstermektedir. Bu da bakterilerin ölmesine yol açmaktadır. Seftriakson,
+sefalosporin adı verilen ilaç grubuna dahildir.
+BULSEF beyaz ila sarımsı renkli, kristalimsi tozdur. Cam flakonlarda takdim edilir.
+Kutuda, ağzı bromobütil kauçuk tıpa üzerine Alüminyum metal kapüşon ile kapatılmış
+şeffaf plastik Polipropilen flip-off kapaklı renksiz 25 ml’lik Tip III 1 adet cam flakon ve 10
+ml’lik enjeksiyonluk su içeren Tip I 1 adet çözücü ampul ile birlikte piyasaya sunulur.
+Önerilen şekilde rekonstitüye edildiğinde ml başına 0.2 g seftriaksona eşdeğer 0.2386 g
+seftriakson sodyum elde edilir.
+Bu belge, güvenli elektronik imza ile imzalanmıştır.
+Belge Doğrulama Kodu: 1ZW56Q3NRZW56YnUySHY3ZW56YnUyQ3NR
+Belge Takip Adresi:https://www.turkiye.gov.tr/saglik-titck-ebys
+• BULSEF bakterilerin yol açtığı ve vücudun çeşitli kısımlarındaki çeşitli enfeksiyonların
+tedavisinde kullanılır.
+BULSEF aşağıda belirtilen hastalıklar için kullanılabilir.
+-";"BULSEF 0,5 G I.M. ENJEKSİYONLUK ÇÖZELTİ İÇİN TOZ İÇEREN FLAKON: 1. BULSEF nedir ve ne için kullanılır?
+BULSEF, seftriakson adı verilen etkin maddeyi içermektedir. Bu, antibiyotikler adı
+verilen ilaç grubuna dahildir. BULSEF etkisini bakterilerin tam olarak gelişimini
+durdurarak göstermektedir. Bu da bakterilerin ölmesine yol açmaktadır.
+BULSEF beyaz ila sarımsı renkli, kristalimsi tozdur. Cam flakonlarda takdim edilir. Her
+bir karton kutuda 1 adet flakon ve 2 ml’lik %1 lidokain çözeltisi içeren 1 adet ampul
+bulunmaktadır. Bir ampul 20 mg susuz lidokain hidroklorüre eşdeğer 21.3 mg lidokain
+hidroklorür monohidrat ve steril enjeksiyonluk su içerir. Önerilen şekilde rekonstitüye
+edildiğinde ml başına 0.25 g seftriaksona eşdeğer 0.29825 g seftriakson sodyum elde
+edilir.
+• BULSEF bakterilerin yol açtığı ve vücudun çeşitli kısımlarındaki çeşitli enfeksiyonların
+tedavisinde kullanılır.
+• BULSEF aşağıda belirtilen hastalıklar için kullanılabilir.
+Sepsis (bakterilerin kana geçmesi sonucunda ateş ve titremeye neden olan hastalık)
+Beyin zarı iltihabı (menenjit),
+Kene yoluyla bulaşan bir hastalık olan dissemine Lyme borreliosis’in erken ve geç
+evrelerinde
+Karın bölgesi (abdominal) enfeksiyonlar (karın zarı iltihabı, safra ve mide-barsak"
+';S-NEG-639c27;silver;negative;medium;DERMOVATE %0,05 SAÇ LOSYONU;DERMOVATE saç losyonunu kullandığım dönemde saçımı boyatabilir miyim?;';';';';boya;';';(tüm belge);'
+';S-NEG-b84dbc;silver;negative;medium;SODKOLİS 4.500.000 IU İM/İV ENJEKSİYONLUK VE İNHALASYONLUK ÇÖZELTİ HAZIRLAMAK İÇİN LİYOFİLİZE TOZ VE ÇÖZÜCÜ;SODKOLİS tedavisi görürken havuza girebilir miyim?;';';';';havuz, yüzme;';';(tüm belge);'
